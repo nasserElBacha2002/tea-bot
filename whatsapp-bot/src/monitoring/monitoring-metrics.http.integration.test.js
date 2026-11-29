@@ -1,6 +1,6 @@
 import '../db/test-env-bootstrap.js';
 import http from 'node:http';
-import test from 'node:test';
+import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { config } from '../config.js';
 import { createApp } from '../create-app.js';
@@ -44,6 +44,42 @@ function cookieFor(role, username) {
   return `tea_session=${token}`;
 }
 
+function hashOk(value) {
+  return /^[a-f0-9]{64}$/.test(String(value || ''));
+}
+
+function ensureEnabledPanelAccounts() {
+  const saved = {
+    adminUsername: config.adminUsername,
+    adminPasswordHash: config.adminPasswordHash,
+    conversationsOperatorUsername: config.conversationsOperatorUsername,
+    conversationsOperatorPasswordHash: config.conversationsOperatorPasswordHash,
+    sessionSecret: config.sessionSecret,
+  };
+  if (!config.adminUsername) config.adminUsername = 'panel-admin';
+  if (!hashOk(config.adminPasswordHash)) config.adminPasswordHash = 'ab'.repeat(32);
+  if (!config.conversationsOperatorUsername) config.conversationsOperatorUsername = 'panel-operator';
+  if (!hashOk(config.conversationsOperatorPasswordHash)) {
+    config.conversationsOperatorPasswordHash = 'cd'.repeat(32);
+  }
+  if (!config.sessionSecret) config.sessionSecret = 'test-session-secret-din434-panel';
+  return () => {
+    config.adminUsername = saved.adminUsername;
+    config.adminPasswordHash = saved.adminPasswordHash;
+    config.conversationsOperatorUsername = saved.conversationsOperatorUsername;
+    config.conversationsOperatorPasswordHash = saved.conversationsOperatorPasswordHash;
+    config.sessionSecret = saved.sessionSecret;
+  };
+}
+
+let restorePanelAccounts = () => {};
+before(() => {
+  restorePanelAccounts = ensureEnabledPanelAccounts();
+});
+after(() => {
+  restorePanelAccounts();
+});
+
 async function sqlReady() {
   const isolated = isolatedTestDatabaseReason();
   if (isolated) return false;
@@ -71,7 +107,7 @@ test('GET /api/monitoring/operational-summary conversations_only responde 403', 
   try {
     const res = await request(server, {
       path: '/api/monitoring/daily-metrics?period=7d',
-      cookie: cookieFor('conversations_only', 'operator'),
+      cookie: cookieFor('conversations_only', config.conversationsOperatorUsername),
     });
     assert.equal(res.status, 403);
   } finally {

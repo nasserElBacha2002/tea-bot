@@ -89,6 +89,24 @@ function sessionCookie(username, role = ROLES.ADMIN) {
   return `tea_session=${token}`;
 }
 
+function useOperatorAccount(username) {
+  const saved = {
+    conversationsOperatorUsername: config.conversationsOperatorUsername,
+    conversationsOperatorPasswordHash: config.conversationsOperatorPasswordHash,
+    sessionSecret: config.sessionSecret,
+  };
+  config.conversationsOperatorUsername = username;
+  if (!/^[a-f0-9]{64}$/.test(String(config.conversationsOperatorPasswordHash || ''))) {
+    config.conversationsOperatorPasswordHash = 'ef'.repeat(32);
+  }
+  if (!config.sessionSecret) config.sessionSecret = 'test-session-secret-din434-attachments';
+  return () => {
+    config.conversationsOperatorUsername = saved.conversationsOperatorUsername;
+    config.conversationsOperatorPasswordHash = saved.conversationsOperatorPasswordHash;
+    config.sessionSecret = saved.sessionSecret;
+  };
+}
+
 async function createConversationWithAttachment() {
   const conv = await conversationRepository.createConversation({
     channel: 'whatsapp',
@@ -156,6 +174,8 @@ test('DIN-439 fase 2 API attachments — auth y descarga', { timeout: 120_000 },
     return;
   }
 
+  const restoreOperator = useOperatorAccount(OPERATOR_USER);
+  t.after(restoreOperator);
   const app = createApp();
   const server = await listen(app);
   t.after(async () => {

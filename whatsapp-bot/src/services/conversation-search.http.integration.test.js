@@ -1,6 +1,6 @@
 import '../db/test-env-bootstrap.js';
 import http from 'node:http';
-import test from 'node:test';
+import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { config } from '../config.js';
 import { createApp } from '../create-app.js';
@@ -48,6 +48,42 @@ function cookieFor(role, username) {
   const token = createSignedSessionToken(username, config.sessionSecret, role);
   return `tea_session=${token}`;
 }
+
+function hashOk(value) {
+  return /^[a-f0-9]{64}$/.test(String(value || ''));
+}
+
+function ensureEnabledPanelAccounts() {
+  const saved = {
+    adminUsername: config.adminUsername,
+    adminPasswordHash: config.adminPasswordHash,
+    conversationsOperatorUsername: config.conversationsOperatorUsername,
+    conversationsOperatorPasswordHash: config.conversationsOperatorPasswordHash,
+    sessionSecret: config.sessionSecret,
+  };
+  if (!config.adminUsername) config.adminUsername = 'panel-admin';
+  if (!hashOk(config.adminPasswordHash)) config.adminPasswordHash = 'ab'.repeat(32);
+  if (!config.conversationsOperatorUsername) config.conversationsOperatorUsername = 'panel-operator';
+  if (!hashOk(config.conversationsOperatorPasswordHash)) {
+    config.conversationsOperatorPasswordHash = 'cd'.repeat(32);
+  }
+  if (!config.sessionSecret) config.sessionSecret = 'test-session-secret-din434-panel';
+  return () => {
+    config.adminUsername = saved.adminUsername;
+    config.adminPasswordHash = saved.adminPasswordHash;
+    config.conversationsOperatorUsername = saved.conversationsOperatorUsername;
+    config.conversationsOperatorPasswordHash = saved.conversationsOperatorPasswordHash;
+    config.sessionSecret = saved.sessionSecret;
+  };
+}
+
+let restorePanelAccounts = () => {};
+before(() => {
+  restorePanelAccounts = ensureEnabledPanelAccounts();
+});
+after(() => {
+  restorePanelAccounts();
+});
 
 async function sqlReady() {
   const isolated = isolatedTestDatabaseReason();
@@ -107,7 +143,7 @@ test('POST /api/conversations/search conversations_only responde 200 con SQL dis
   process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-session-secret-din440';
   const app = createApp();
   const server = await listen(app);
-  const operator = config.conversationsOperatorUsername || 'conversations-operator';
+  const operator = config.conversationsOperatorUsername;
   try {
     const res = await request(server, {
       path: '/api/conversations/search',
