@@ -11,13 +11,13 @@ import {
   resolveHandoffConfirmationMessage,
 } from '../utils/handoff-detection.js';
 import {
-  OUTCOMES,
   TRANSITION_TYPES,
   ensureCorrelationId,
   logAttentionTransition,
   outcomeFromError,
   reasonCodeForHandoff,
 } from './conversation-attention-transition-log.js';
+import { emitCommittedHandoffTransition } from './human-handoff-transition-log.js';
 
 /**
  * @typedef {object} HandoffContext
@@ -67,43 +67,35 @@ export class HumanHandoffService {
   }
 
   emitCommittedHandoffTransition(telemetry) {
-    if (!telemetry) return;
-    const { correlationId, startedAt, reasonCode, txResult } = telemetry;
-    const durationMs = Date.now() - (startedAt || Date.now());
-    if (txResult?.aborted) {
-      this.logTransition({
-        transitionType: TRANSITION_TYPES.botHandoff,
-        outcome: OUTCOMES.aborted,
-        conversationId: telemetry.conversationId,
-        correlationId,
-        previousStatus: txResult.lockedPreviousStatus,
-        newStatus: txResult.conversation?.status ?? txResult.lockedPreviousStatus,
-        reasonCode,
-        actorKind: 'bot',
-        durationMs,
-      });
-      return;
-    }
-    this.logTransition({
-      transitionType: TRANSITION_TYPES.botHandoff,
-      outcome: txResult.transitionApplied ? OUTCOMES.confirmed : OUTCOMES.idempotentReplay,
-      conversationId: txResult.conversation?.id || telemetry.conversationId,
-      handoffId: txResult.handoff?.id ?? null,
-      correlationId,
-      previousStatus: txResult.lockedPreviousStatus,
-      newStatus: txResult.conversation?.status ?? 'waiting_human',
-      reasonCode,
-      actorKind: 'bot',
-      handoffCreated: Boolean(txResult.created),
-      statusVersion: txResult.conversation?.statusVersion ?? null,
-      durationMs,
-    });
+    emitCommittedHandoffTransition(this.logTransition, telemetry);
   }
 
   /**
    * @param {object} conversation
    * @param {HandoffContext} context
    */
+  async pauseSessionForHandoff({
+    dbSession,
+    conversationId,
+    nodeKey,
+    flowId,
+    flowVersion,
+    transaction,
+  }) {
+    const patch = {
+      status: 'paused',
+      currentNodeKey: nodeKey,
+      flowId,
+      flowVersion,
+    };
+    if (dbSession) {
+      return this.sessionRepo.updateSession(dbSession.id, patch, { transaction });
+    }
+    const active = await this.sessionRepo.findActiveByConversationId(conversationId, { transaction });
+    if (!active) return dbSession;
+    return this.sessionRepo.updateSession(active.id, patch, { transaction });
+  }
+
   async ensurePendingHandoff(conversation, context = {}) {
     return this.runTransaction(async (transaction) => {
       await this.conversationRepo.findByIdForUpdate(conversation.id, { transaction });
@@ -123,7 +115,16 @@ export class HumanHandoffService {
    * Realtime/outbound ocurren después del commit.
    *
    * @param {object} conversation
-   * @param {{ engineResult: object, dbSession?: object | null, event?: object, memorySession?: object }} params
+   * @param {{
+   *   engineResult?: object,
+   *   dbSession?: object | null,
+   *   event?: { flowId?: string },
+   *   memorySession?: { flowVersion?: string | null } | null,
+   *   clearReentry?: boolean,
+   *   persistInside?: (transaction: object, conversation: object) => Promise<void>,
+   *   transaction?: object,
+   *   deferNotify?: boolean,
+   * }} params
    */
   async requestHumanHandoff(conversation, params = {}) {
     const startedAt = Date.now();
@@ -180,35 +181,14 @@ export class HumanHandoffService {
         { transaction },
       );
 
-      let pausedSession = dbSession;
-      if (pausedSession) {
-        pausedSession = await this.sessionRepo.updateSession(
-          pausedSession.id,
-          {
-            status: 'paused',
-            currentNodeKey: nodeKey,
-            flowId,
-            flowVersion,
-          },
-          { transaction },
-        );
-      } else {
-        const active = await this.sessionRepo.findActiveByConversationId(conversation.id, {
-          transaction,
-        });
-        if (active) {
-          pausedSession = await this.sessionRepo.updateSession(
-            active.id,
-            {
-              status: 'paused',
-              currentNodeKey: nodeKey,
-              flowId,
-              flowVersion,
-            },
-            { transaction },
-          );
-        }
-      }
+      const pausedSession = await this.pauseSessionForHandoff({
+        dbSession,
+        conversationId: conversation.id,
+        nodeKey,
+        flowId,
+        flowVersion,
+        transaction,
+      });
 
       if (typeof params.persistInside === 'function') {
         await params.persistInside(transaction, updatedConversation);

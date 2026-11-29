@@ -9,9 +9,10 @@ import {
   buildReentrySnapshot,
   resolveReentryPolicy,
 } from '../utils/conversation-reentry-policy.js';
-import { canTakeoverConversation } from '../auth/roles.js';
-import { agentsMatch } from '../utils/agent-identity.js';
 import { isManualTakeoverEnabled } from '../utils/manual-takeover-flag.js';
+import { assertExclusiveReturnAllowed } from './conversation-return-access.js';
+
+export { assertExclusiveReturnAllowed } from './conversation-return-access.js';
 import {
   ERROR_CODES,
   OUTCOMES,
@@ -23,48 +24,30 @@ import {
   outcomeFromError,
 } from './conversation-attention-transition-log.js';
 
-function returnAuthError(code, message, httpStatus, details) {
-  const error = new Error(message);
-  error.code = code;
-  error.httpStatus = httpStatus;
-  error.apiError = code;
-  error.apiMessage = message;
-  if (details) error.details = details;
-  return error;
-}
-
-/**
- * La fila ya está bloqueada. Sin actor, el cierre es interno y no pasa por HTTP.
- * Con actor y toma activa, el inbox del panel (admin y operador) es compartido:
- * cualquiera de las dos cuentas habilitadas puede devolver o cerrar aunque no
- * sea el assigned_agent_id. Con la toma apagada se conserva el mismo criterio.
- */
-export function assertExclusiveReturnAllowed(locked, actor, {
-  takeoverEnabled = isManualTakeoverEnabled(),
-} = {}) {
-  if (!actor?.agentId || !canTakeoverConversation(actor.role)) {
-    throw returnAuthError(
-      'FORBIDDEN',
-      'No tenés permiso para devolver esta conversación al bot.',
-      403,
-    );
-  }
-  if (!takeoverEnabled) return;
-
-  const exclusive = Boolean(locked?.assignedAgentId)
-    && (locked.status === 'assigned' || locked.status === 'paused');
-  if (!exclusive || agentsMatch(locked.assignedAgentId, actor.agentId)) return;
-  if (canTakeoverConversation(actor.role)) return;
-
-  throw returnAuthError(
-    'CONVERSATION_OWNED',
-    'La conversación está asignada a otro agente.',
-    409,
-    { assignedAgentId: locked.assignedAgentId },
-  );
-}
-
 export { isHandoffTerminalNode };
+
+function logConfirmedLegacyNormalization(service, fields) {
+  service.logTransition({
+    transitionType: TRANSITION_TYPES.legacyNormalize,
+    outcome: OUTCOMES.confirmed,
+    conversationId: fields.conversationId,
+    correlationId: fields.correlationId,
+    previousStatus: 'bot',
+    newStatus: 'bot',
+    actorKind: 'system',
+    reasonCode: REASON_CODES.legacyNormalize,
+    resumeNodeKey: fields.resumeNodeKey,
+    nodeKey: fields.previousNodeKey,
+    endedSessionCount: fields.endedSessionCount,
+  });
+  logLegacyAttentionEvent('conversation_legacy_state_normalized', {
+    conversationId: fields.conversationId,
+    correlationId: fields.correlationId,
+    previousNodeKey: fields.previousNodeKey,
+    resumeNodeKey: fields.resumeNodeKey,
+    endedSessionCount: fields.endedSessionCount,
+  });
+}
 
 /**
  * Transición centralizada: devolver conversación al bot con estado coherente.
@@ -122,7 +105,14 @@ export class ConversationBotLifecycleService {
 
   /**
    * @param {object} conversation
-   * @param {{ resolutionNote?: string | null }} [options]
+   * @param {{
+   *   resolutionNote?: string | null,
+   *   correlationId?: string,
+   *   clientRequestId?: string,
+   *   reasonCode?: string,
+   *   actor?: { agentId?: string | null, role?: string, username?: string } | null,
+   *   takeoverEnabled?: boolean,
+   * }} [options]
    */
   async returnConversationToBot(conversation, options = {}) {
     const startedAt = Date.now();
@@ -143,7 +133,7 @@ export class ConversationBotLifecycleService {
     const txResult = await this.runTransaction(async (transaction) => {
       const locked = await this.conversationRepo.findByIdForUpdate(conversationId, { transaction });
       if (!locked) {
-        const err = new Error('Conversation not found');
+        const err = /** @type {Error & { code?: string }} */ (new Error('Conversation not found'));
         err.code = 'NOT_FOUND';
         throw err;
       }
@@ -369,25 +359,11 @@ export class ConversationBotLifecycleService {
     }
 
     await this.resetRuntimeSessionSafe(txResult.conversation, { correlationId });
-
-    this.logTransition({
-      transitionType: TRANSITION_TYPES.legacyNormalize,
-      outcome: OUTCOMES.confirmed,
+    logConfirmedLegacyNormalization(this, {
       conversationId: conversation.id,
       correlationId,
-      previousStatus: 'bot',
-      newStatus: 'bot',
-      actorKind: 'system',
-      reasonCode: REASON_CODES.legacyNormalize,
       resumeNodeKey,
-      nodeKey: previousNodeKey,
-      endedSessionCount: txResult.endedSessionCount,
-    });
-    logLegacyAttentionEvent('conversation_legacy_state_normalized', {
-      conversationId: conversation.id,
-      correlationId,
       previousNodeKey,
-      resumeNodeKey,
       endedSessionCount: txResult.endedSessionCount,
     });
 
