@@ -5,6 +5,8 @@ import {
   parseCookies,
   verifySignedSessionToken,
 } from '../services/admin-auth.service.js';
+import { resolveActivePanelSession } from '../services/admin-users.service.js';
+import { canAccessConversations } from '../auth/roles.js';
 import { registerLiveClient } from './conversation-live.broadcaster.js';
 
 const DEV_LOG = process.env.NODE_ENV !== 'production';
@@ -20,7 +22,11 @@ function verifyUpgradeRequest(req) {
   const cookies = parseCookies(req.headers.cookie);
   const token = cookies.tea_session;
   if (!token) return null;
-  return verifySignedSessionToken(token, config.sessionSecret);
+  const session = verifySignedSessionToken(token, config.sessionSecret);
+  if (!session) return null;
+  const account = resolveActivePanelSession(session.username);
+  if (!account || !canAccessConversations(account.role)) return null;
+  return account;
 }
 
 function handleAppMessage(ws, raw) {

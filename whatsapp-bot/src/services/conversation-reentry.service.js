@@ -389,6 +389,10 @@ export class ConversationReentryService {
       return applied;
     });
 
+    return this.finishAdvance(txResult, conversation, options);
+  }
+
+  async finishAdvance(txResult, conversation, options) {
     const inboundCorrelation = ensureCorrelationId({
       providerMessageId: options.providerMessageId,
     });

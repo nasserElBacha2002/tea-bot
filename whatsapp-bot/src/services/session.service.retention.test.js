@@ -1,10 +1,11 @@
-import test from 'node:test';
+import { beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import sessionService from './session.service.js';
 
 const USER = 'wa:retention-user';
 
-test.beforeEach(() => {
+describe('retencion de sesion', { concurrency: 1 }, () => {
+beforeEach(() => {
   sessionService.sessions = {};
 });
 
@@ -116,4 +117,5 @@ test('sesión legacy consulta resolveActiveConversation antes de resetear', asyn
   assert.equal(queried, true);
   assert.equal(result.action, 'skipped_new_conversation');
   assert.equal(sessionService.getSession(USER).conversationId, '55555555-5555-4555-8555-555555555555');
+});
 });

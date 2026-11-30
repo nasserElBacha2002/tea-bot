@@ -5,9 +5,11 @@ import {
   readSessionTokenFromRequest,
   verifySignedSessionToken,
 } from '../services/admin-auth.service.js';
-import { authenticateAdminUser } from '../services/admin-users.service.js';
+import {
+  authenticateAdminUser,
+  resolveActivePanelSession,
+} from '../services/admin-users.service.js';
 import { resolveAgentIdFromUsername } from '../utils/agent-identity.js';
-import { normalizeSessionRole } from '../auth/roles.js';
 
 function buildSessionCookieHeader(token, maxAgeSec) {
   const name = getSessionCookieName();
@@ -31,15 +33,6 @@ function clearSessionCookieHeader() {
     parts.push('Secure');
   }
   return parts.join('; ');
-}
-
-function buildAuthUser(session) {
-  const role = normalizeSessionRole(session.role);
-  return {
-    username: session.username,
-    role,
-    agentId: resolveAgentIdFromUsername(session.username),
-  };
 }
 
 export const login = (req, res) => {
@@ -69,12 +62,13 @@ export const login = (req, res) => {
 export const me = (req, res) => {
   const token = readSessionTokenFromRequest(req);
   const session = verifySignedSessionToken(token, config.sessionSecret);
-  if (!session) {
+  const account = session ? resolveActivePanelSession(session.username) : null;
+  if (!session || !account) {
     return res.status(401).json({ ok: false, error: 'UNAUTHORIZED' });
   }
   return res.json({
     ok: true,
-    user: buildAuthUser(session),
+    user: account,
   });
 };
 

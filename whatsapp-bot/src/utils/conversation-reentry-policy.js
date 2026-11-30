@@ -237,6 +237,12 @@ export function pickResumeNode(memorySession, openSession) {
 
 /**
  * Snapshot persistido en conversations.reentry_json al cerrar una atención humana.
+ * @param {{
+ *   conversation?: { currentFlowId?: string | null, currentFlowVersion?: string | null } | null,
+ *   openSession?: object | null,
+ *   memorySession?: object | null,
+ *   capturedAt?: string,
+ * }} [input]
  */
 export function buildReentrySnapshot({
   conversation,

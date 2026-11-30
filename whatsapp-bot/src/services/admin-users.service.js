@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { config } from '../config.js';
-import { ROLES } from '../auth/roles.js';
+import { ROLES, normalizeSessionRole } from '../auth/roles.js';
+import { resolveEnabledPanelAgent } from '../utils/agent-identity.js';
 import { verifyPasswordHash } from './admin-auth.service.js';
 
 function timingSafeUser(a, b) {
@@ -47,19 +48,18 @@ export function authenticateAdminUser(username, password) {
 }
 
 /**
- * @param {string} username
- * @returns {import('../auth/roles.js').UserRole | null}
+ * Sesión válida solo si la cuenta sigue habilitada.
+ * El rol es el de la cuenta viva: un token viejo no conserva admin
+ * ni sobrevive a desactivar el hash de la contraseña.
+ * @param {unknown} username
+ * @returns {{ username: string, role: import('../auth/roles.js').UserRole, agentId: string } | null}
  */
-export function resolveRoleForUsername(username) {
-  if (!username) return null;
-  if (config.adminUsername && timingSafeUser(username, config.adminUsername)) {
-    return ROLES.ADMIN;
-  }
-  if (
-    config.conversationsOperatorUsername
-    && timingSafeUser(username, config.conversationsOperatorUsername)
-  ) {
-    return ROLES.CONVERSATIONS_ONLY;
-  }
-  return null;
+export function resolveActivePanelSession(username) {
+  const account = resolveEnabledPanelAgent(typeof username === 'string' ? username : '');
+  if (!account?.enabled || !account.agentId) return null;
+  return {
+    username: account.username,
+    role: normalizeSessionRole(account.role),
+    agentId: account.agentId,
+  };
 }

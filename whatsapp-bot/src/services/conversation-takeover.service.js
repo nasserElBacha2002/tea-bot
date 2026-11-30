@@ -42,6 +42,57 @@ function appError(code, message, httpStatus = 400, details) {
   return err;
 }
 
+function assertExpectedStatusVersion(locked, expectedVersion) {
+  if (expectedVersion == null || expectedVersion === '') return;
+  const expected = Number(expectedVersion);
+  const current = locked.statusVersion;
+  if (current == null || !Number.isInteger(expected) || expected !== current) {
+    throw appError(
+      'STATUS_VERSION_CONFLICT',
+      'La conversación cambió. Actualizá el inbox e intentá de nuevo.',
+      409,
+      { statusVersion: current ?? null },
+    );
+  }
+}
+
+function assertReassignableLocked(locked) {
+  if (!locked) throw appError('NOT_FOUND', 'Conversación no encontrada', 404);
+  if (locked.status === 'closed') {
+    throw appError('CONVERSATION_CLOSED', 'No se puede reasignar una conversación cerrada', 409);
+  }
+  if (locked.status !== 'assigned' && locked.status !== 'paused') {
+    throw appError(
+      'CONVERSATION_NOT_ASSIGNED',
+      'Solo se reasigna una conversación que ya tiene un agente. Para tomarla usá la toma manual.',
+      409,
+    );
+  }
+  if (!locked.assignedAgentId) {
+    throw appError(
+      'CONVERSATION_NOT_ASSIGNED',
+      'La conversación no tiene un agente asignado.',
+      409,
+    );
+  }
+}
+
+function attentionCommitFields(txResult, committed, actor, confirmed) {
+  const previousStatus = confirmed
+    ? (txResult.previous?.status ?? null)
+    : (txResult.previous?.status ?? committed?.status ?? null);
+  const newStatus = confirmed
+    ? (committed?.status ?? 'assigned')
+    : (committed?.status ?? null);
+  return {
+    handoffId: txResult.handoff?.id ?? null,
+    previousStatus,
+    newStatus,
+    actorAgentId: actor?.agentId || null,
+    statusVersion: committed?.statusVersion ?? null,
+  };
+}
+
 function reentryStatusOf(conversation) {
   const status = conversation?.reentryJson?.status;
   return status == null || status === '' ? null : String(status);
@@ -242,18 +293,7 @@ export class ConversationTakeoverService {
         throw appError('CONVERSATION_CLOSED', 'No se puede tomar una conversación cerrada', 409);
       }
 
-      if (input.expectedVersion != null && input.expectedVersion !== '') {
-        const expected = Number(input.expectedVersion);
-        const current = locked.statusVersion;
-        if (current == null || !Number.isInteger(expected) || expected !== current) {
-          throw appError(
-            'STATUS_VERSION_CONFLICT',
-            'La conversación cambió. Actualizá el inbox e intentá de nuevo.',
-            409,
-            { statusVersion: current ?? null },
-          );
-        }
-      }
+      assertExpectedStatusVersion(locked, input.expectedVersion);
 
       const owned = Boolean(locked.assignedAgentId)
         && (locked.status === 'assigned' || locked.status === 'paused');
@@ -353,38 +393,20 @@ export class ConversationTakeoverService {
     });
 
     committed = txResult.conversation;
-    if (txResult.kind === 'taken') {
+    const takeoverConfirmed = txResult.kind === 'taken';
+    if (takeoverConfirmed) {
       await this._resetRuntime(committed, { correlationId });
-      this.logTransition({
-        transitionType: TRANSITION_TYPES.manualTakeover,
-        outcome: OUTCOMES.confirmed,
-        conversationId,
-        handoffId: txResult.handoff?.id ?? null,
-        correlationId,
-        previousStatus: txResult.previous?.status ?? null,
-        newStatus: committed?.status ?? 'assigned',
-        reasonCode: REASON_CODES.manualTakeover,
-        actorKind: 'operator',
-        actorAgentId: actor.agentId || null,
-        statusVersion: committed?.statusVersion ?? null,
-        durationMs: Date.now() - startedAt,
-      });
-    } else {
-      this.logTransition({
-        transitionType: TRANSITION_TYPES.manualTakeover,
-        outcome: OUTCOMES.idempotentReplay,
-        conversationId,
-        handoffId: txResult.handoff?.id ?? null,
-        correlationId,
-        previousStatus: txResult.previous?.status ?? committed?.status ?? null,
-        newStatus: committed?.status ?? null,
-        reasonCode: REASON_CODES.manualTakeover,
-        actorKind: 'operator',
-        actorAgentId: actor.agentId || null,
-        statusVersion: committed?.statusVersion ?? null,
-        durationMs: Date.now() - startedAt,
-      });
     }
+    this.logTransition({
+      transitionType: TRANSITION_TYPES.manualTakeover,
+      outcome: takeoverConfirmed ? OUTCOMES.confirmed : OUTCOMES.idempotentReplay,
+      conversationId,
+      correlationId,
+      reasonCode: REASON_CODES.manualTakeover,
+      actorKind: 'operator',
+      durationMs: Date.now() - startedAt,
+      ...attentionCommitFields(txResult, committed, actor, takeoverConfirmed),
+    });
     this._notify(committed, txResult.handoff, { correlationId });
 
     return this._publicResult(committed, txResult.handoff, actor, {
@@ -442,24 +464,7 @@ export class ConversationTakeoverService {
 
     const txResult = await this.runTransaction(async (transaction) => {
       const locked = await this.conversationRepo.findByIdForUpdate(conversationId, { transaction });
-      if (!locked) throw appError('NOT_FOUND', 'Conversación no encontrada', 404);
-      if (locked.status === 'closed') {
-        throw appError('CONVERSATION_CLOSED', 'No se puede reasignar una conversación cerrada', 409);
-      }
-      if (locked.status !== 'assigned' && locked.status !== 'paused') {
-        throw appError(
-          'CONVERSATION_NOT_ASSIGNED',
-          'Solo se reasigna una conversación que ya tiene un agente. Para tomarla usá la toma manual.',
-          409,
-        );
-      }
-      if (!locked.assignedAgentId) {
-        throw appError(
-          'CONVERSATION_NOT_ASSIGNED',
-          'La conversación no tiene un agente asignado.',
-          409,
-        );
-      }
+      assertReassignableLocked(locked);
       if (agentsMatch(locked.assignedAgentId, targetAgentId)) {
         const handoff = await this._latestActiveHandoff(conversationId, transaction);
         return {
@@ -525,37 +530,17 @@ export class ConversationTakeoverService {
     });
 
     const committed = txResult.conversation;
-  if (txResult.kind === 'reassigned') {
+    const reassignConfirmed = txResult.kind === 'reassigned';
     this.logTransition({
       transitionType: TRANSITION_TYPES.manualReassign,
-      outcome: OUTCOMES.confirmed,
+      outcome: reassignConfirmed ? OUTCOMES.confirmed : OUTCOMES.idempotentReplay,
       conversationId,
-      handoffId: txResult.handoff?.id ?? null,
       correlationId,
-      previousStatus: txResult.previous?.status ?? null,
-      newStatus: committed?.status ?? 'assigned',
       reasonCode: REASON_CODES.manualReassign,
       actorKind: 'operator',
-      actorAgentId: actor.agentId || null,
-      statusVersion: committed?.statusVersion ?? null,
       durationMs: Date.now() - startedAt,
+      ...attentionCommitFields(txResult, committed, actor, reassignConfirmed),
     });
-  } else {
-    this.logTransition({
-      transitionType: TRANSITION_TYPES.manualReassign,
-      outcome: OUTCOMES.idempotentReplay,
-      conversationId,
-      handoffId: txResult.handoff?.id ?? null,
-      correlationId,
-      previousStatus: txResult.previous?.status ?? committed?.status ?? null,
-      newStatus: committed?.status ?? null,
-      reasonCode: REASON_CODES.manualReassign,
-      actorKind: 'operator',
-      actorAgentId: actor.agentId || null,
-      statusVersion: committed?.statusVersion ?? null,
-      durationMs: Date.now() - startedAt,
-    });
-  }
     this._notify(committed, txResult.handoff, { correlationId });
     return this._publicResult(committed, txResult.handoff, actor, {
       idempotent: txResult.kind === 'idempotent',
