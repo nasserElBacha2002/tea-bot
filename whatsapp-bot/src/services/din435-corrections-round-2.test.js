@@ -184,10 +184,20 @@ test('return_to_bot propaga correlationId en error de reset y expone resolvedHan
 test('legacy assign repetida no genera confirmed', async () => {
   let markCalls = 0;
   const prevMark = conversationService.markAssigned;
+  const prevPending = humanHandoffRepository.findPendingByConversationId;
+  const prevUpdate = humanHandoffRepository.updateHandoff;
+  const prevLatest = humanHandoffRepository.findLatestByConversationId;
   conversationService.markAssigned = async () => {
     markCalls += 1;
     return { id: CONV_ID, status: 'assigned', assignedAgentId: AGENT_ID, statusVersion: 2 };
   };
+  humanHandoffRepository.findPendingByConversationId = async () => ({
+    id: HANDOFF_ID,
+    status: 'assigned',
+    assignedAgentId: AGENT_ID,
+  });
+  humanHandoffRepository.updateHandoff = async (id, patch) => ({ id, ...patch });
+  humanHandoffRepository.findLatestByConversationId = async () => null;
   const events = await captureAllStructuredLogs(async () => {
     const service = new ConversationInboxService();
     service.ensureReady = async () => {};
@@ -199,6 +209,9 @@ test('legacy assign repetida no genera confirmed', async () => {
     );
   });
   conversationService.markAssigned = prevMark;
+  humanHandoffRepository.findPendingByConversationId = prevPending;
+  humanHandoffRepository.updateHandoff = prevUpdate;
+  humanHandoffRepository.findLatestByConversationId = prevLatest;
   assert.equal(markCalls, 1);
   const transition = events.find((row) => row.event === 'conversation_attention_transition');
   assert.equal(transition?.outcome, OUTCOMES.idempotentReplay);
