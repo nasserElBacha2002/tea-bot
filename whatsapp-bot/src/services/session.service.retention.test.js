@@ -67,6 +67,7 @@ test('bindConversationId a otra conversación resetea history/variables', async 
 
 test('mutación entre resolveActiveConversation y reset evita borrado', async () => {
   await sessionService.createSession(USER, 'main-menu', 'welcome', {});
+  const createdAt = sessionService.getSession(USER).updatedAt;
   const deletedId = '99999999-9999-4999-8999-999999999999';
   let releaseBarrier;
   const barrier = new Promise((resolve) => { releaseBarrier = resolve; });
@@ -81,6 +82,11 @@ test('mutación entre resolveActiveConversation y reset evita borrado', async ()
     },
   );
   await sessionService.updateSession(USER, { variables: { touched: true } });
+  if (sessionService.getSession(USER).updatedAt === createdAt) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await sessionService.updateSession(USER, { variables: { touched: true } });
+  }
+  assert.notEqual(sessionService.getSession(USER).updatedAt, createdAt);
   releaseBarrier();
   const result = await pending;
   assert.equal(result.action, 'skipped_concurrent_mutation');

@@ -16,9 +16,13 @@ from .heuristics import SQL_RE, classify_layer, has_executable_sql, is_sql_owner
 
 INTERP_RE = re.compile(r"\$\{([^}]{1,240})\}")
 QUOTED_INTERP_RE = re.compile(r"(?:N)?'\$\{([^}]+)\}'|\"\$\{([^}]+)\}\"|LIKE\s+'%\$\{", re.I)
+# Request-shaped sources only. A local `params` array used for bind indices
+# (flow-catalog patches) is not runtime input.
 RUNTIME_EXPR_RE = re.compile(
-    r"\b(?:input|req|request|params|body|headers|payload|user|ctx|context)\b"
-    r"|\.query\.|\.body\.|\.params\.|\.headers\.|process\.env",
+    r"\b(?:req|request)\b"
+    r"|\.query\.|\.body\.|\.params\.|\.headers\."
+    r"|process\.env"
+    r"|\b(?:input|payload)\b",
     re.I,
 )
 

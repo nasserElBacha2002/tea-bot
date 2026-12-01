@@ -5,6 +5,51 @@ function serializeJson(value) {
   return JSON.stringify(value);
 }
 
+/** Columnas SET cerradas: el fragmento interpolado es el identificador, el valor va por bind. */
+export const VERSION_PATCH_COLUMNS = Object.freeze({
+  entryNodeKey: 'entry_node_key',
+  fallbackNodeKey: 'fallback_node_key',
+  status: 'status',
+  publishedAt: 'published_at',
+  archivedAt: 'archived_at',
+  metadataJson: 'metadata_json',
+});
+
+export const NODE_PATCH_COLUMNS = Object.freeze({
+  type: 'type',
+  message: 'message',
+  title: 'title',
+  metadataJson: 'metadata_json',
+  positionX: 'position_x',
+  positionY: 'position_y',
+});
+
+export const TRANSITION_PATCH_COLUMNS = Object.freeze({
+  type: 'type',
+  value: 'value_json',
+  nextNodeKey: 'next_node_key',
+  priority: 'priority',
+  metadataJson: 'metadata_json',
+});
+
+const JSON_PATCH_KEYS = new Set(['metadataJson', 'value']);
+
+/**
+ * SET dinámico solo con columnas del mapa cerrado. Los valores usan $1…$n.
+ * @param {Record<string, string>} columnMap
+ * @param {Record<string, unknown>} patch
+ */
+export function bindClosedAssignments(columnMap, patch) {
+  const assignments = [];
+  const values = [];
+  for (const [key, col] of Object.entries(columnMap)) {
+    if (patch[key] === undefined) continue;
+    values.push(JSON_PATCH_KEYS.has(key) ? serializeJson(patch[key]) : patch[key]);
+    assignments.push(`${col} = $${values.length}`);
+  }
+  return { assignments, values };
+}
+
 function mapFlow(row) {
   if (!row) return null;
   return {
@@ -212,44 +257,32 @@ class FlowCatalogRepository {
   }
 
   async updateVersion(versionId, patch, { transaction } = {}) {
-    const fields = [];
-    const params = [];
-    const allowed = {
-      entryNodeKey: 'entry_node_key',
-      fallbackNodeKey: 'fallback_node_key',
-      status: 'status',
-      publishedAt: 'published_at',
-      archivedAt: 'archived_at',
-      metadataJson: 'metadata_json',
-    };
-    for (const [key, col] of Object.entries(allowed)) {
-      if (patch[key] !== undefined) {
-        fields.push(`${col} = $${params.length + 1}`);
-        params.push(key === 'metadataJson' ? serializeJson(patch[key]) : patch[key]);
-      }
-    }
-    if (fields.length === 0) return this.getVersionById(versionId);
-    params.push(versionId);
+    const { assignments, values } = bindClosedAssignments(VERSION_PATCH_COLUMNS, patch);
+    if (assignments.length === 0) return this.getVersionById(versionId);
+    values.push(versionId);
     const { rows } = await query(
-      `UPDATE dbo.flow_versions SET ${fields.join(', ')}
-       OUTPUT INSERTED.* WHERE id = $${params.length}`,
-      params,
+      `UPDATE dbo.flow_versions SET ${assignments.join(', ')}
+       OUTPUT INSERTED.* WHERE id = $${values.length}`,
+      values,
       { transaction },
     );
     return mapVersion(rows[0]);
   }
 
   async archivePublishedVersions(flowId, excludingVersionId = null, { transaction } = {}) {
-    const params = [flowId];
-    let excludeSql = '';
     if (excludingVersionId) {
-      excludeSql = ' AND id <> $2';
-      params.push(excludingVersionId);
+      await query(
+        `UPDATE dbo.flow_versions SET status = N'archived', archived_at = SYSUTCDATETIME()
+         WHERE flow_id = $1 AND status = N'published' AND id <> $2`,
+        [flowId, excludingVersionId],
+        { transaction },
+      );
+      return;
     }
     await query(
       `UPDATE dbo.flow_versions SET status = N'archived', archived_at = SYSUTCDATETIME()
-       WHERE flow_id = $1 AND status = N'published'${excludeSql}`,
-      params,
+       WHERE flow_id = $1 AND status = N'published'`,
+      [flowId],
       { transaction },
     );
   }
@@ -345,29 +378,14 @@ class FlowCatalogRepository {
   }
 
   async updateNode(nodeId, patch, { transaction } = {}) {
-    const fields = [];
-    const params = [];
-    const map = {
-      type: 'type',
-      message: 'message',
-      title: 'title',
-      metadataJson: 'metadata_json',
-      positionX: 'position_x',
-      positionY: 'position_y',
-    };
-    for (const [key, col] of Object.entries(map)) {
-      if (patch[key] !== undefined) {
-        fields.push(`${col} = $${params.length + 1}`);
-        params.push(key === 'metadataJson' ? serializeJson(patch[key]) : patch[key]);
-      }
-    }
-    if (fields.length === 0) return this.getNodeById(nodeId);
-    fields.push('updated_at = SYSUTCDATETIME()');
-    params.push(nodeId);
+    const { assignments, values } = bindClosedAssignments(NODE_PATCH_COLUMNS, patch);
+    if (assignments.length === 0) return this.getNodeById(nodeId);
+    assignments.push('updated_at = SYSUTCDATETIME()');
+    values.push(nodeId);
     const { rows } = await query(
-      `UPDATE dbo.flow_nodes SET ${fields.join(', ')}
-       OUTPUT INSERTED.* WHERE id = $${params.length}`,
-      params,
+      `UPDATE dbo.flow_nodes SET ${assignments.join(', ')}
+       OUTPUT INSERTED.* WHERE id = $${values.length}`,
+      values,
       { transaction },
     );
     return mapNode(rows[0]);
@@ -442,34 +460,13 @@ class FlowCatalogRepository {
   }
 
   async updateTransition(transitionId, patch, { transaction } = {}) {
-    const fields = [];
-    const params = [];
-    if (patch.type !== undefined) {
-      fields.push(`type = $${params.length + 1}`);
-      params.push(patch.type);
-    }
-    if (patch.value !== undefined) {
-      fields.push(`value_json = $${params.length + 1}`);
-      params.push(serializeJson(patch.value));
-    }
-    if (patch.nextNodeKey !== undefined) {
-      fields.push(`next_node_key = $${params.length + 1}`);
-      params.push(patch.nextNodeKey);
-    }
-    if (patch.priority !== undefined) {
-      fields.push(`priority = $${params.length + 1}`);
-      params.push(patch.priority);
-    }
-    if (patch.metadataJson !== undefined) {
-      fields.push(`metadata_json = $${params.length + 1}`);
-      params.push(serializeJson(patch.metadataJson));
-    }
-    if (fields.length === 0) return this.getTransitionById(transitionId);
-    params.push(transitionId);
+    const { assignments, values } = bindClosedAssignments(TRANSITION_PATCH_COLUMNS, patch);
+    if (assignments.length === 0) return this.getTransitionById(transitionId);
+    values.push(transitionId);
     const { rows } = await query(
-      `UPDATE dbo.flow_transitions SET ${fields.join(', ')}
-       OUTPUT INSERTED.* WHERE id = $${params.length}`,
-      params,
+      `UPDATE dbo.flow_transitions SET ${assignments.join(', ')}
+       OUTPUT INSERTED.* WHERE id = $${values.length}`,
+      values,
       { transaction },
     );
     return mapTransition(rows[0]);

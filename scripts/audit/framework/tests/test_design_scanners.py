@@ -31,6 +31,9 @@ class DesignScannerTests(unittest.TestCase):
         self.assertTrue(has_direct_sql("const rows = await query('SELECT 1')"))
         self.assertTrue(has_direct_sql("await query(sql, params)"))
         self.assertFalse(has_direct_sql("const value = req.query.id"))
+        self.assertFalse(has_direct_sql("buckets.delete(key);"))
+        self.assertFalse(has_direct_sql("router.delete('/:nodeId', deleteNode);"))
+        self.assertTrue(has_direct_sql("await query('DELETE FROM dbo.x WHERE id = $1')"))
 
     def test_srp_needs_three_signals_and_ten_methods(self):
         rel = "whatsapp-bot/src/services/conversation-flow-session.service.js"

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { config } from '../config.js';
 import {
   createOutboundMediaGrant,
   verifyOutboundMediaGrant,
@@ -7,8 +8,10 @@ import {
 } from './outbound-media-grant.js';
 
 test('grant round-trip y expiración', () => {
-  process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-session-secret';
+  process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-session-secret-for-audit';
   process.env.APP_BASE_URL = process.env.APP_BASE_URL || 'http://127.0.0.1:3000';
+  config.sessionSecret = config.sessionSecret || process.env.SESSION_SECRET;
+  config.appBaseUrl = config.appBaseUrl || process.env.APP_BASE_URL;
   const exp = Date.now() + 60_000;
   const { token } = createOutboundMediaGrant({
     storageKey: 'a'.repeat(32),

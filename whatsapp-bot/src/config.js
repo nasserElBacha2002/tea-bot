@@ -50,8 +50,9 @@ export function resolveTwilioSignatureMode(raw = process.env.TWILIO_SIGNATURE_MO
 }
 
 /** Origen público que Twilio firma. No acepta userinfo, query ni fragmentos. */
-export function resolveTwilioPublicBase(raw = process.env.APP_BASE_URL) {
-  const explicit = String(raw ?? '').trim().replace(/\/$/, '');
+export function resolveTwilioPublicBase(raw) {
+  const source = arguments.length === 0 ? process.env.APP_BASE_URL : raw;
+  const explicit = String(source ?? '').trim().replace(/\/$/, '');
   if (!explicit) return { ok: false, reason: 'public_url_unconfigured', base: null };
   let parsed;
   try {
@@ -69,8 +70,9 @@ export function resolveTwilioPublicBase(raw = process.env.APP_BASE_URL) {
 }
 
 /** Prefijo externo. Vacío si no está configurado. No se infiere del request. */
-export function resolveTwilioPublicPathPrefix(raw = process.env.TWILIO_PUBLIC_PATH_PREFIX) {
-  const value = String(raw ?? '').trim();
+export function resolveTwilioPublicPathPrefix(raw) {
+  const source = arguments.length === 0 ? process.env.TWILIO_PUBLIC_PATH_PREFIX : raw;
+  const value = String(source ?? '').trim();
   if (!value) return { ok: true, prefix: '', reason: null };
   if (/[?#]|:\/\/|\.\./.test(value)) {
     return { ok: false, prefix: '', reason: 'public_path_prefix_invalid' };

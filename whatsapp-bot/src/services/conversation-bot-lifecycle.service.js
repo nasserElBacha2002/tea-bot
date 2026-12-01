@@ -70,6 +70,7 @@ export class ConversationBotLifecycleService {
     this.runtimeSession = deps.runtimeSession || sessionService;
     this.runTransaction = deps.runTransaction || withTransaction;
     this.logTransition = deps.logTransition || logAttentionTransition;
+    this.resolveResumeNodeKey = deps.resolveResumeNodeKey || resolveResumeNodeKey;
   }
 
   /**
@@ -189,7 +190,7 @@ export class ConversationBotLifecycleService {
         resumeNodeKey = null;
         writeReentry = false;
       } else {
-        resumeNodeKey = await resolveResumeNodeKey(locked);
+        resumeNodeKey = await this.resolveResumeNodeKey(locked);
       }
 
       const patch = {
@@ -304,7 +305,7 @@ export class ConversationBotLifecycleService {
       return { conversation, normalized: false };
     }
 
-    const resumeNodeKey = await resolveResumeNodeKey(conversation);
+    const resumeNodeKey = await this.resolveResumeNodeKey(conversation);
     const endedAt = new Date();
     const previousNodeKey = conversation.currentNodeKey ?? null;
     const correlationId = ensureCorrelationId();

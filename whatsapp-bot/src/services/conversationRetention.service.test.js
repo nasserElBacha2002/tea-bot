@@ -46,6 +46,9 @@ function createHarness({ batches = [], onDelete, resetImpl } = {}) {
     mediaService: {
       deleteStoredObjects: async () => ({ deleted: 1, failed: 0 }),
     },
+    listPendingStorageDeletes: async () => [],
+    countPendingStorageDeletes: async () => 0,
+    ackPendingStorageDelete: async () => {},
     conversationRepo: {
       findByChannelAndExternalUserId: async () => null,
       deleteInactiveRetentionBatch: async (cutoff, { limit } = {}) => {
@@ -286,6 +289,9 @@ test('shutdown interrumpe sin job_finished SUCCESS', async () => {
       runTransaction: async (fn) => fn(null),
       mediaService: { deleteStoredObjects: async () => ({ deleted: 1, failed: 0 }) },
       attachmentRepo: { listStoredKeysByConversationIds: async () => [] },
+      listPendingStorageDeletes: async () => [],
+      countPendingStorageDeletes: async () => 0,
+      ackPendingStorageDelete: async () => {},
       runtimeSession: {
         resetSessionForDeletedConversation: async () => ({ action: 'no_session' }),
       },
@@ -328,6 +334,9 @@ test('limpia runtime solo si la sesión coincide con la conversación eliminada'
       runTransaction: async (fn) => fn(null),
       mediaService: { deleteStoredObjects: async () => ({ deleted: 0, failed: 0 }) },
       attachmentRepo: { listStoredKeysByConversationIds: async () => [] },
+      listPendingStorageDeletes: async () => [],
+      countPendingStorageDeletes: async () => 0,
+      ackPendingStorageDelete: async () => {},
       conversationRepo: (() => {
         let deletedOnce = false;
         return {

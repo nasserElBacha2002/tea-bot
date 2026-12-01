@@ -70,6 +70,9 @@ export class ConversationRetentionService {
     this.acquireLock = deps.acquireLock || tryAcquireSessionAppLock;
     this.releaseLock = deps.releaseLock || releaseSessionAppLock;
     this.verifyLock = deps.verifyLock || verifySessionAppLockHeld;
+    this.listPendingStorageDeletes = deps.listPendingStorageDeletes || listPendingStorageDeletes;
+    this.countPendingStorageDeletes = deps.countPendingStorageDeletes || countPendingStorageDeletes;
+    this.ackPendingStorageDelete = deps.ackPendingStorageDelete || ackPendingStorageDelete;
     this.timer = null;
     this.running = false;
     this.stopped = false;
@@ -354,7 +357,7 @@ export class ConversationRetentionService {
     const memory = this.pendingMediaDeletes.size;
     if (!this.dbEnabled()) return { count: memory, uncertain: false };
     try {
-      const durable = await countPendingStorageDeletes();
+      const durable = await this.countPendingStorageDeletes();
       return { count: Math.max(memory, durable), uncertain: false };
     } catch (error) {
       this.mediaQueueState.countUncertain = true;
@@ -366,7 +369,7 @@ export class ConversationRetentionService {
   async _hydratePendingMediaFromStore() {
     if (!this.dbEnabled()) return;
     try {
-      const keys = await listPendingStorageDeletes({ limit: 2000 });
+      const keys = await this.listPendingStorageDeletes({ limit: 2000 });
       for (const key of keys) {
         if (isStorageKeyEligibleForDelete(key)) {
           this.pendingMediaDeletes.add(key);
@@ -455,7 +458,7 @@ export class ConversationRetentionService {
       if (result.deleted > 0 || result.failed === 0) {
         this.pendingMediaDeletes.delete(key);
         try {
-          await ackPendingStorageDelete(key);
+          await this.ackPendingStorageDelete(key);
         } catch (ackError) {
           this.mediaQueueState.ackFailed += 1;
           failed += 1;

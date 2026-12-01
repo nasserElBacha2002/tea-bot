@@ -4,6 +4,7 @@ import {
   ConversationBotLifecycleService,
   isHandoffTerminalNode,
 } from './conversation-bot-lifecycle.service.js';
+import { WELCOME_NODE_ID } from '../constants/contact-email-flow.js';
 
 function createLifecycleMocks(overrides = {}) {
   let conversation = {
@@ -124,6 +125,7 @@ function createLifecycleMocks(overrides = {}) {
     sessionRepo,
     runtimeSession,
     runTransaction,
+    resolveResumeNodeKey: async () => WELCOME_NODE_ID,
   });
 
   return {

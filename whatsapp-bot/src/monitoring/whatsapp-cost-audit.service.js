@@ -43,9 +43,11 @@ function monthWindowCoverage(metricsWindow, monthAr) {
   return { coverage: 'partial_month', quality: 'partial_month' };
 }
 
-async function estimateDailyCostsFromSql(metrics) {
+async function estimateDailyCostsFromSql(metrics, priorMonthProxy = null) {
   if (!metrics?.daily?.length) return [];
-  const { estimatesPack } = await resolveSqlCostEstimatesForMetrics(metrics);
+  const { estimatesPack } = await resolveSqlCostEstimatesForMetrics(metrics, {
+    priorMonthProxy,
+  });
   return auditDailyEstimatesFromPack(metrics, estimatesPack);
 }
 
@@ -405,7 +407,7 @@ export async function getWhatsAppCostAudit(options = {}) {
       : { usd: null, quality: 'unavailable', error: snapshot.error };
   }
 
-  const estimates = metrics ? await estimateDailyCostsFromSql(metrics) : [];
+  const estimates = metrics ? await estimateDailyCostsFromSql(metrics, options.sqlPriorMonthProxy) : [];
   const daily = metrics ? mergeDailyMessageAndEstimates(metrics.daily, estimates) : [];
 
   const reconciliation = buildReconciliation(

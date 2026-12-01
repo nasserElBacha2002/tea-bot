@@ -44,7 +44,14 @@ INFRA_IMPORT_HINTS = (
 # SQL keywords plus a bare query( call. Tea Bot services such as
 # agent-outbound-send, conversation-takeover and audit-log call query()
 # directly and do not always spell the SQL verb in the same file.
-SQL_RE = re.compile(r"\b(SELECT|INSERT|UPDATE|DELETE|MERGE)\b|\bquery\s*\(", re.I)
+# `(?<!\.)` avoids Map.delete() / router.delete() / .update() method calls.
+SQL_RE = re.compile(
+    r"\b(SELECT|INSERT|MERGE)\b"
+    r"|(?<!\.)\bUPDATE\b"
+    r"|(?<!\.)\bDELETE\b"
+    r"|\bquery\s*\(",
+    re.I,
+)
 EXECUTABLE_SQL_RE = re.compile(
     r"\bquery\s*\(|\bgetPool\s*\(|\.query\s*\(|\.batch\s*\(|new\s+sql\.Request\b",
     re.I,

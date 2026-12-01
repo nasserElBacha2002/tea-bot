@@ -32,8 +32,10 @@ function request(server, { method = 'GET', path: reqPath }) {
 }
 
 test('GET y HEAD en URL temporal de outbound media', async () => {
-  process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-session-secret';
+  process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-session-secret-for-audit';
   process.env.APP_BASE_URL = process.env.APP_BASE_URL || 'http://127.0.0.1:3000';
+  config.sessionSecret = config.sessionSecret || process.env.SESSION_SECRET;
+  config.appBaseUrl = config.appBaseUrl || process.env.APP_BASE_URL;
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'tea-out-http-'));
   const prevDir = config.inboundMediaStorageDir;
   config.inboundMediaStorageDir = tmp;

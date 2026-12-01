@@ -9,6 +9,7 @@ import {
   twilioSignatureStartupDecision,
 } from '../config.js';
 import { resolveInboundSignatureUrl } from './verify-twilio-signature.js';
+import { SYNTHETIC_BOOT_ARGON2_HASH } from '../test-helpers/panel-auth-fixtures.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PATH = '/webhooks/twilio/flow-1';
@@ -208,6 +209,9 @@ describe('TB-005 preflight de firma', { concurrency: 1 }, () => {
         TWILIO_AUTH_TOKEN: '',
         APP_BASE_URL: '',
         TWILIO_PUBLIC_PATH_PREFIX: '',
+        ADMIN_USERNAME: 'audit-admin',
+        ADMIN_PASSWORD_HASH: SYNTHETIC_BOOT_ARGON2_HASH,
+        SESSION_SECRET: 'synthetic-session-secret-32chars!!',
       },
       encoding: 'utf8',
     });

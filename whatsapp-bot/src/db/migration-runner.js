@@ -8,6 +8,22 @@ import { buildMssqlConfig, validateSqlServerEnv } from './connection-config.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const MIGRATIONS_DIR = path.join(__dirname, '../../migrations');
 
+/** Nombre de base usable como identificador SQL Server (incluye `tea-bot`). */
+const SQL_SERVER_DATABASE_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,127}$/;
+
+export function assertSqlServerDatabaseName(name) {
+  const value = String(name ?? '');
+  if (!SQL_SERVER_DATABASE_NAME.test(value)) {
+    throw new Error(`Nombre de base inválido como identificador SQL Server: ${name}`);
+  }
+  return value;
+}
+
+export function quoteSqlServerIdentifier(name) {
+  const value = assertSqlServerDatabaseName(name);
+  return `[${value.replace(/]/g, ']]')}]`;
+}
+
 export function splitSqlBatches(content) {
   return content
     .split(/^\s*GO\s*$/gim)
@@ -16,16 +32,17 @@ export function splitSqlBatches(content) {
 }
 
 export async function ensureDatabaseExists(appConfig) {
-  const dbName = appConfig.database;
+  const dbName = assertSqlServerDatabaseName(appConfig.database);
+  const quoted = quoteSqlServerIdentifier(dbName);
   const masterPool = new sql.ConnectionPool({ ...appConfig, database: 'master' });
   await masterPool.connect();
   try {
-    await masterPool.request().query(`
-      IF NOT EXISTS (SELECT 1 FROM sys.databases WHERE name = N'${dbName.replace(/'/g, "''")}')
-      BEGIN
-        CREATE DATABASE [${dbName.replace(/\]/g, ']]')}];
-      END
-    `);
+    const ddl =
+      'IF NOT EXISTS (SELECT 1 FROM sys.databases WHERE name = @dbName)\n' +
+      'BEGIN\n' +
+      '  CREATE DATABASE ' + quoted + ';\n' +
+      'END';
+    await masterPool.request().input('dbName', sql.NVarChar(128), dbName).query(ddl);
   } finally {
     await masterPool.close();
   }
