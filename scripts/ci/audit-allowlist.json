@@ -241,5 +241,27 @@
     "review_by": "2027-05-26",
     "affected_range": "*",
     "allow_wildcard_range": true
+  },
+  {
+    "id": "GHSA-2rq8-3rm6-2w8f",
+    "severity": "high",
+    "package": "react-router",
+    "title": "React Router: Unauthenticated denial of service via unbounded route-manifest path expansion during SSR",
+    "url": "https://github.com/advisories/GHSA-2rq8-3rm6-2w8f",
+    "reason": "Heredado en lockfile frontend; sin bump en DIN-528 (misma política DIN-444).",
+    "review_by": "2027-05-26",
+    "affected_range": "*",
+    "allow_wildcard_range": true
+  },
+  {
+    "id": "GHSA-qhgm-jj2j-75wj",
+    "severity": "high",
+    "package": "react-router",
+    "title": "React Router: Prototype Pollution via Vendored turbo-stream Deserializer",
+    "url": "https://github.com/advisories/GHSA-qhgm-jj2j-75wj",
+    "reason": "Heredado en lockfile frontend; sin bump en DIN-528 (misma política DIN-444).",
+    "review_by": "2027-05-26",
+    "affected_range": "*",
+    "allow_wildcard_range": true
   }
 ]

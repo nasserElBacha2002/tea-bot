@@ -175,5 +175,21 @@
     "title": "React Router: RSC Mode CSRF Bypass Allows Action Execution Before 400 Response",
     "reason": "Preexistente al implementar DIN-444. No se actualiza el lockfile ni los Dockerfile en este ticket.",
     "review_by": "2027-05-26"
+  },
+  {
+    "id": "CVE-2026-139995",
+    "severity": "high",
+    "package": "react-router",
+    "title": "React Router: Unauthenticated denial of service via unbounded route-manifest path expansion during SSR",
+    "reason": "Heredado en lockfile frontend; sin bump en DIN-528 (misma política DIN-444).",
+    "review_by": "2027-05-26"
+  },
+  {
+    "id": "CVE-2026-139996",
+    "severity": "high",
+    "package": "react-router",
+    "title": "React Router: Prototype Pollution via Vendored turbo-stream Deserializer",
+    "reason": "Heredado en lockfile frontend; sin bump en DIN-528 (misma política DIN-444).",
+    "review_by": "2027-05-26"
   }
 ]

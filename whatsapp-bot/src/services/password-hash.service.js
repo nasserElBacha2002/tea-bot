@@ -150,13 +150,15 @@ export async function verifyPasswordHash(plainPassword, storedPhc) {
   if (!isValidStoredPasswordHash(trimmed)) return false;
 
   await acquireVerifySlot();
+  let verified = false;
   try {
-    return await argon2.verify(trimmed, String(plainPassword));
+    verified = await argon2.verify(trimmed, String(plainPassword));
   } catch {
-    return false;
+    verified = false;
   } finally {
     releaseVerifySlot();
   }
+  return verified;
 }
 
 /** Hash Argon2 válido para igualar coste en intentos con usuario inexistente. */

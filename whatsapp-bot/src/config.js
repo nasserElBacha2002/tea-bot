@@ -1,10 +1,6 @@
 import dotenv from 'dotenv';
 import { exclusiveAgentIdentityConflict } from './utils/exclusive-agent-identity.js';
-import {
-  isLegacySha256PasswordHash,
-  isValidStoredPasswordHash,
-} from './services/password-hash.service.js';
-import { validateAuthLimitConfig, reloadAuthLimitConfigForTests } from './utils/auth-limit-config.js';
+import { validateAuthCredentialsConfig } from './config-auth-validate.js';
 import {
   clampRetentionBatchSize,
   parsePositiveInt,
@@ -343,35 +339,7 @@ function hasMetaCritical() {
 }
 
 export const validateConfig = () => {
-  reloadAuthLimitConfigForTests();
-  const limitErrors = validateAuthLimitConfig();
-  if (limitErrors.length > 0) {
-    console.error('❌ Variables de límites de autenticación inválidas:', limitErrors.join(', '));
-    process.exit(1);
-  }
-
-  const adminKeys = ['ADMIN_USERNAME', 'ADMIN_PASSWORD_HASH', 'SESSION_SECRET'];
-  const missingAdmin = adminKeys.filter((key) => !process.env[key] || !String(process.env[key]).trim());
-  if (missingAdmin.length > 0) {
-    console.error('❌ Faltan variables de administración obligatorias:', missingAdmin.join(', '));
-    process.exit(1);
-  }
-  if (isLegacySha256PasswordHash(config.adminPasswordHash)) {
-    console.error(
-      '❌ ADMIN_PASSWORD_HASH usa SHA-256 legacy. Generá Argon2id con: npm run auth:migrate-password-hash',
-    );
-    process.exit(1);
-  }
-  if (!isValidStoredPasswordHash(config.adminPasswordHash)) {
-    console.error(
-      '❌ ADMIN_PASSWORD_HASH debe ser Argon2id en formato PHC ($argon2id$...).',
-    );
-    process.exit(1);
-  }
-  if (String(config.sessionSecret).length < 32) {
-    console.error('❌ SESSION_SECRET debe tener al menos 32 caracteres.');
-    process.exit(1);
-  }
+  validateAuthCredentialsConfig();
 
   const signatureReadiness = assessTwilioSignatureReadiness();
   console.log(JSON.stringify(signatureReadiness));
@@ -391,36 +359,6 @@ export const validateConfig = () => {
     console.warn(
       '⚠️ Firma Twilio inactiva (off). ready=false. El inbound no exige firma. El callback de estado sí la exige.',
     );
-  }
-
-  if (config.conversationsOperatorUsername || config.conversationsOperatorPasswordHash) {
-    if (!config.conversationsOperatorUsername || !config.conversationsOperatorPasswordHash) {
-      console.error(
-        '❌ CONVERSATIONS_OPERATOR_USERNAME y CONVERSATIONS_OPERATOR_PASSWORD_HASH deben definirse juntos.',
-      );
-      process.exit(1);
-    }
-    if (isLegacySha256PasswordHash(config.conversationsOperatorPasswordHash)) {
-      console.error(
-        '❌ CONVERSATIONS_OPERATOR_PASSWORD_HASH usa SHA-256 legacy. Usá npm run auth:migrate-password-hash.',
-      );
-      process.exit(1);
-    }
-    if (!isValidStoredPasswordHash(config.conversationsOperatorPasswordHash)) {
-      console.error(
-        '❌ CONVERSATIONS_OPERATOR_PASSWORD_HASH debe ser Argon2id en formato PHC ($argon2id$...).',
-      );
-      process.exit(1);
-    }
-    if (
-      config.adminUsername
-      && config.conversationsOperatorUsername.toLowerCase() === config.adminUsername.toLowerCase()
-    ) {
-      console.error(
-        '❌ CONVERSATIONS_OPERATOR_USERNAME no puede ser igual a ADMIN_USERNAME.',
-      );
-      process.exit(1);
-    }
   }
 
   if (envFlag('MANUAL_TAKEOVER_ENABLED')) {

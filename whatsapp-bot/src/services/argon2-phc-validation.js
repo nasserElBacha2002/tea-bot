@@ -18,17 +18,12 @@ const PHC_FULL = /^\$argon2id\$v=(\d+)\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]+
  */
 function decodePhcSegment(segment, expectedBytes) {
   if (!segment) return false;
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(segment)) return false;
   let padded = segment;
   const mod = padded.length % 4;
   if (mod) padded += '='.repeat(4 - mod);
-  let buf;
-  try {
-    buf = Buffer.from(padded, 'base64');
-  } catch {
-    return false;
-  }
-  if (buf.length !== expectedBytes) return false;
-  return true;
+  const buf = Buffer.from(padded, 'base64');
+  return buf.length === expectedBytes;
 }
 
 /**
