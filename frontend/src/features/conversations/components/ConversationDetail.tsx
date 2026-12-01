@@ -35,6 +35,7 @@ import {
 } from '../utils/conversationDisplay';
 import { formatConversationTitle } from '../utils/conversationUiLabels';
 import { conversationUiDensity } from '../constants/conversationUiDensity';
+import { ConversationAttentionHistory } from './ConversationAttentionHistory';
 
 interface Props {
   detail: ConversationDetailResponse | undefined;
@@ -418,6 +419,8 @@ export const ConversationDetail: React.FC<Props> = ({
           />
         )}
       </Box>
+
+      {conversationId && <ConversationAttentionHistory conversationId={conversationId} />}
 
       <ConversationMessageTimeline
         key={conversationId ?? conversation.id}

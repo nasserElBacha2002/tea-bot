@@ -1,5 +1,6 @@
 import { createReadStream } from 'node:fs';
 import conversationRepository from '../repositories/conversation.repository.js';
+import auditLogRepository from '../repositories/audit-log.repository.js';
 import conversationMessageRepository from '../repositories/conversation-message.repository.js';
 import conversationSearchRepository from '../repositories/conversation-search.repository.js';
 import attachmentRepository from '../repositories/conversation-message-attachment.repository.js';
@@ -190,6 +191,10 @@ function parseListFilters(query = {}) {
   if (query.search && String(query.search).trim()) {
     filters.search = String(query.search).trim();
   }
+  const reentryFlag = String(query.reentryPending ?? '').toLowerCase();
+  if (reentryFlag === '1' || reentryFlag === 'true' || reentryFlag === 'yes') {
+    filters.reentryPending = true;
+  }
 
   return filters;
 }
@@ -271,6 +276,21 @@ export class ConversationInboxService {
       activeSession: mapSessionPublic(activeSession),
       humanHandoff: mapHumanHandoffPublic(humanHandoff),
     };
+  }
+
+  async getAttentionTransitions(conversationId, query = {}) {
+    await this.ensureReady();
+    const conversation = await conversationRepository.getConversationById(conversationId);
+    if (!conversation) {
+      throw appError('NOT_FOUND', 'Conversación no encontrada', 404);
+    }
+    const limit = Math.min(Math.max(Number(query.limit) || 50, 1), 100);
+    const offset = Math.max(Number(query.offset) || 0, 0);
+    const items = await auditLogRepository.listConversationAttentionTransitions(conversationId, {
+      limit,
+      offset,
+    });
+    return { items, limit, offset };
   }
 
   async getConversationMessages(conversationId, query = {}) {

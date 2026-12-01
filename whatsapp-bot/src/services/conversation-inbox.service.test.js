@@ -220,6 +220,13 @@ test('parseListFilters valida status y sort', () => {
   assert.equal(f.limit, '10');
 });
 
+test('parseListFilters acepta reentryPending (DIN-446)', () => {
+  const on = parseListFilters({ reentryPending: 'true' });
+  assert.equal(on.reentryPending, true);
+  const off = parseListFilters({});
+  assert.equal(off.reentryPending, undefined);
+});
+
 test('listInboxConversations incluye ultimo mensaje y handoff', async () => {
   const service = createService();
   const result = await service.listInboxConversations({ status: 'waiting_human' });

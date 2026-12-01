@@ -193,11 +193,33 @@ export interface ConversationMessageHighlight {
   end: number;
 }
 
+export interface ConversationAttentionTransition {
+  id: string;
+  transitionType: string;
+  createdAt: string;
+  previousStatus: string | null;
+  newStatus: string | null;
+  outcome: string | null;
+  reasonCode: string | null;
+  actorKind: string | null;
+  actorAgentId: string | null;
+  correlationId: string | null;
+  reentryArmed: boolean | null;
+  resolvedHandoffCount: number | null;
+}
+
+export interface ConversationAttentionTransitionsResponse {
+  items: ConversationAttentionTransition[];
+  limit: number;
+  offset: number;
+}
+
 export interface ConversationListFilters {
   status?: ConversationStatus | '';
   channel?: ConversationChannel | '';
   provider?: ConversationProvider | '';
   search?: string;
+  reentryPending?: boolean;
   limit?: number;
   offset?: number;
   sort?: string;

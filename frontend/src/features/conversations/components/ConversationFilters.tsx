@@ -9,6 +9,8 @@ import {
   IconButton,
   Tooltip,
   Box,
+  FormControlLabel,
+  Checkbox,
 } from '@mui/material';
 import { Refresh } from '@mui/icons-material';
 import type {
@@ -149,6 +151,19 @@ export const ConversationFilters: React.FC<Props> = ({
           </span>
         </Tooltip>
       </Stack>
+
+      <FormControlLabel
+        control={
+          <Checkbox
+            size="small"
+            checked={Boolean(filters.reentryPending)}
+            onChange={(e) => onChange({ reentryPending: e.target.checked || undefined })}
+            data-testid="conversation-reentry-pending-filter"
+          />
+        }
+        label="Reentrada pendiente"
+        sx={{ m: 0, '& .MuiFormControlLabel-label': { fontSize: '0.8125rem' } }}
+      />
     </Box>
   );
 };

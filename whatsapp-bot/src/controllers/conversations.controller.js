@@ -101,6 +101,18 @@ export const getConversation = async (req, res) => {
   }
 };
 
+export const getConversationAttentionTransitions = async (req, res) => {
+  try {
+    const data = await conversationInboxService.getAttentionTransitions(
+      req.params.conversationId,
+      req.query,
+    );
+    return sendSuccess(res, data);
+  } catch (error) {
+    return handleServiceError(res, error);
+  }
+};
+
 export const getConversationMessages = async (req, res) => {
   try {
     const data = await conversationInboxService.getConversationMessages(

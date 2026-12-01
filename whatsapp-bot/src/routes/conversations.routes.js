@@ -15,6 +15,7 @@ import {
   closeConversation,
   updateConversationContact,
   returnConversationToBot,
+  getConversationAttentionTransitions,
 } from '../controllers/conversations.controller.js';
 import { conversationSearchRateLimit } from '../middleware/conversation-search-rate-limit.middleware.js';
 
@@ -36,6 +37,7 @@ router.post(
   conversationSearchRateLimit,
   searchConversationMessages,
 );
+router.get('/:conversationId/attention-transitions', getConversationAttentionTransitions);
 router.get('/:conversationId/messages', getConversationMessages);
 router.get(
   '/:conversationId/messages/:messageId/attachments/:attachmentId/content',

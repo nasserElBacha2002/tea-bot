@@ -405,6 +405,13 @@ export const MonitoringPage: React.FC = () => {
             loading={opsLoading && !cards}
           />
         </Grid>
+        <Grid size={{ xs: 6, sm: 4, md: 2 }}>
+          <MetricCard
+            label="Devoluciones al bot"
+            value={formatNullableNumber(cards?.humanReturnsInPeriod ?? null)}
+            loading={opsLoading && !cards}
+          />
+        </Grid>
         <Grid size={{ xs: 6, sm: 4, md: 2 }}><MetricCard label="Derivaciones pendientes" value={formatNullableNumber(cards?.pendingHandoffs ?? null)} loading={opsLoading && !cards} /></Grid>
         <Grid size={{ xs: 6, sm: 4, md: 2 }}><MetricCard label="Envíos fallidos" value={formatNullableNumber(cards?.deliveryFailedInPeriod ?? null)} loading={opsLoading && !cards} /></Grid>
         <Grid size={{ xs: 6, sm: 4, md: 2 }}><MetricCard label="Última actividad del bot" value={cards?.lastBotActivityAt ? formatMonitoringTime(cards.lastBotActivityAt) : '—'} loading={opsLoading && !cards} /></Grid>

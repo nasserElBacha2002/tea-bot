@@ -8,6 +8,7 @@ import type {
   ConversationMessagesResponse,
   ConversationGlobalSearchResponse,
   ConversationIntraSearchResponse,
+  ConversationAttentionTransitionsResponse,
   InboxConversationItem,
 } from '../types/conversation.types';
 import { resolveChannelForApi } from '../constants/conversationChannels';
@@ -37,6 +38,7 @@ function buildParams(filters: ConversationListFilters): Record<string, string | 
   if (filters.limit != null) params.limit = filters.limit;
   if (filters.offset != null) params.offset = filters.offset;
   if (filters.sort) params.sort = filters.sort;
+  if (filters.reentryPending) params.reentryPending = 'true';
   return params;
 }
 
@@ -98,6 +100,13 @@ export const conversationsApi = {
 
   getDetail: async (conversationId: string): Promise<ConversationDetailResponse> => {
     const { data } = await client.get(`/${conversationId}`);
+    return data.data;
+  },
+
+  getAttentionTransitions: async (
+    conversationId: string,
+  ): Promise<ConversationAttentionTransitionsResponse> => {
+    const { data } = await client.get(`/${conversationId}/attention-transitions`);
     return data.data;
   },
 

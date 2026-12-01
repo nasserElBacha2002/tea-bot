@@ -476,6 +476,12 @@ class ConversationRepository {
       values.push(pattern);
       i += 1;
     }
+    if (filters.reentryPending === true) {
+      clauses.push(`c.status = N'bot'
+        AND c.reentry_json IS NOT NULL
+        AND ISJSON(c.reentry_json) = 1
+        AND JSON_VALUE(c.reentry_json, '$.status') IN (N'pending', N'awaiting_choice')`);
+    }
 
     return { whereSql: clauses.join(' AND '), nextIndex: i };
   }

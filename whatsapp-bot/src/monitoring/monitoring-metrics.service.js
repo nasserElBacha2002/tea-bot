@@ -7,6 +7,7 @@ import {
 } from './whatsapp-daily-metrics.js';
 import * as metricsRepo from './monitoring-metrics.repository.js';
 import * as repository from './monitoring.repository.js';
+import auditLogRepository from '../repositories/audit-log.repository.js';
 
 function disabledPayload(reason) {
   return {
@@ -164,6 +165,7 @@ export async function getOperationalSummary({ days, asOf }) {
     sheetSync,
     latestActivity,
     dbPing,
+    humanReturnsInPeriod,
   ] = await Promise.all([
     metricsRepo.getPeriodMessageTotals(asOf, days),
     metricsRepo.getPeriodDeliveryFailures(asOf, days),
@@ -172,6 +174,12 @@ export async function getOperationalSummary({ days, asOf }) {
     metricsRepo.getSheetSyncJobSnapshot(),
     repository.readLatestActivity(),
     pingDatabase(),
+    windowRow
+      ? auditLogRepository.countReturnToBotInPeriod(
+        windowRow.start_utc,
+        windowRow.end_utc_exclusive,
+      )
+      : Promise.resolve(null),
   ]);
   const { period: closurePeriod, snapshot: closureSnapshot } = await loadClosureMetrics(asOf, days);
 
@@ -205,6 +213,7 @@ export async function getOperationalSummary({ days, asOf }) {
       unresolvedInPeriod: closurePeriod?.unresolvedInPeriod ?? null,
       episodeOutcomesInPeriod: closurePeriod?.episodesInPeriod ?? null,
       unresolvedSharePercent: closurePeriod?.unresolvedShare ?? null,
+      humanReturnsInPeriod,
     },
     messages,
     conversations,
@@ -228,6 +237,13 @@ export async function getOperationalSummary({ days, asOf }) {
     retentionJob: {
       available: true,
       note: 'Ver GET /api/monitoring/jobs para última ejecución de retención.',
+    },
+    attention: {
+      humanReturnsInPeriod,
+      definitions: {
+        humanReturnsInPeriod:
+          'Devoluciones confirmadas al bot (audit_logs, transición return_to_bot) en la ventana.',
+      },
     },
   };
 }

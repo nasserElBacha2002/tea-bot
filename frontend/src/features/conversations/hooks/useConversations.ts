@@ -65,6 +65,9 @@ export function useTakeoverConversation(filters: ConversationListFilters) {
       queryClient.invalidateQueries({ queryKey: conversationKeys.list(filters) });
       queryClient.invalidateQueries({ queryKey: conversationKeys.detail(conversationId) });
       queryClient.invalidateQueries({ queryKey: conversationKeys.messages(conversationId) });
+      queryClient.invalidateQueries({
+        queryKey: [...conversationKeys.detail(conversationId), 'attention-transitions'],
+      });
     },
   });
 }
@@ -76,6 +79,9 @@ export function useClaimConversation(filters: ConversationListFilters) {
     onSuccess: (_data, conversationId) => {
       queryClient.invalidateQueries({ queryKey: conversationKeys.list(filters) });
       queryClient.invalidateQueries({ queryKey: conversationKeys.detail(conversationId) });
+      queryClient.invalidateQueries({
+        queryKey: [...conversationKeys.detail(conversationId), 'attention-transitions'],
+      });
     },
   });
 }
@@ -110,6 +116,9 @@ export function useCloseConversation(filters: ConversationListFilters) {
       queryClient.invalidateQueries({ queryKey: conversationKeys.list(filters) });
       queryClient.invalidateQueries({ queryKey: conversationKeys.detail(conversationId) });
       queryClient.invalidateQueries({ queryKey: conversationKeys.messages(conversationId) });
+      queryClient.invalidateQueries({
+        queryKey: [...conversationKeys.detail(conversationId), 'attention-transitions'],
+      });
     },
   });
 }

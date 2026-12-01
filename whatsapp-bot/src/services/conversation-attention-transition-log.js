@@ -25,6 +25,7 @@ import {
 } from './conversation-attention-transition-codes.js';
 import { ensureCorrelationId } from './conversation-attention-transition-correlation.js';
 import { sanitizePayload } from './conversation-attention-transition-payload.js';
+import { persistAttentionTransitionAudit } from './conversation-attention-transition-audit.js';
 
 function reportLogFailure(scope, error) {
   console.error(`[attention-transition] ${scope}`, error instanceof Error ? error.message : 'unknown');
@@ -44,6 +45,7 @@ export function logAttentionTransition(payload) {
       event: 'conversation_attention_transition',
       ...body,
     }));
+    void persistAttentionTransitionAudit(body);
   } catch (error) {
     reportLogFailure('transition', error);
   }

@@ -138,6 +138,7 @@ export interface OperationalSummaryResponse {
     unresolvedInPeriod?: number | null;
     episodeOutcomesInPeriod?: number | null;
     unresolvedSharePercent?: number | null;
+    humanReturnsInPeriod?: number | null;
   };
   closure?: {
     period?: {

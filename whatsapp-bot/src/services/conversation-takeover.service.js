@@ -373,9 +373,16 @@ export class ConversationTakeoverService {
           origin: MANUAL_TAKEOVER_EVENT,
           reason: input.reason || null,
           clientRequestId,
-          correlationId: clientRequestId || crypto.randomUUID(),
+          correlationId,
+          outcome: OUTCOMES.confirmed,
+          transitionType: TRANSITION_TYPES.manualTakeover,
+          reasonCode: REASON_CODES.manualTakeover,
+          actorKind: 'operator',
+          actorAgentId: actor.agentId,
           actorUsername: actor.username || null,
           previousNodeKey: previous.currentNodeKey,
+          previousStatus: previous.status ?? null,
+          newStatus: 'assigned',
         },
       }, { transaction });
 
@@ -520,9 +527,17 @@ export class ConversationTakeoverService {
         metadata: {
           origin: MANUAL_REASSIGN_EVENT,
           reason,
+          correlationId,
+          outcome: OUTCOMES.confirmed,
+          transitionType: TRANSITION_TYPES.manualReassign,
+          reasonCode: REASON_CODES.manualReassign,
+          actorKind: 'operator',
+          actorAgentId: actor.agentId,
           actorUsername: actor.username || null,
           targetUsername,
           targetAgentId,
+          previousStatus: previous.status ?? null,
+          newStatus: 'assigned',
         },
       }, { transaction });
 
