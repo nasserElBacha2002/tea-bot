@@ -3,25 +3,6 @@ import { normalizeSessionRole } from '../auth/roles.js';
 
 const COOKIE_NAME = 'tea_session';
 
-function timingSafeEqualStrings(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string') return false;
-  const ba = Buffer.from(a, 'utf8');
-  const bb = Buffer.from(b, 'utf8');
-  if (ba.length !== bb.length) return false;
-  return crypto.timingSafeEqual(ba, bb);
-}
-
-/**
- * Verifica contraseña contra ADMIN_PASSWORD_HASH (hex SHA-256 de la contraseña).
- */
-export function verifyPasswordHash(plainPassword, storedHashHex) {
-  if (!plainPassword || !storedHashHex || typeof storedHashHex !== 'string') return false;
-  const normalized = storedHashHex.trim().toLowerCase();
-  if (!/^[a-f0-9]{64}$/.test(normalized)) return false;
-  const digest = crypto.createHash('sha256').update(String(plainPassword), 'utf8').digest('hex');
-  return timingSafeEqualStrings(digest, normalized);
-}
-
 export function createSignedSessionToken(username, sessionSecret, role) {
   const exp = Date.now() + 7 * 24 * 60 * 60 * 1000;
   const payload = Buffer.from(

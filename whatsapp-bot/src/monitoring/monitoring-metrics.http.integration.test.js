@@ -7,6 +7,8 @@ import { createApp } from '../create-app.js';
 import { createSignedSessionToken } from '../services/admin-auth.service.js';
 import { isConversationDbEnabled, pingDatabase } from '../db/index.js';
 import { isolatedTestDatabaseReason } from '../db/isolated-test-database.js';
+import { isValidStoredPasswordHash } from '../services/password-hash.service.js';
+import { SYNTHETIC_BOOT_ARGON2_HASH } from '../test-helpers/panel-auth-fixtures.js';
 
 function listen(app) {
   return new Promise((resolve) => {
@@ -44,10 +46,6 @@ function cookieFor(role, username) {
   return `tea_session=${token}`;
 }
 
-function hashOk(value) {
-  return /^[a-f0-9]{64}$/.test(String(value || ''));
-}
-
 function ensureEnabledPanelAccounts() {
   const saved = {
     adminUsername: config.adminUsername,
@@ -57,10 +55,12 @@ function ensureEnabledPanelAccounts() {
     sessionSecret: config.sessionSecret,
   };
   if (!config.adminUsername) config.adminUsername = 'panel-admin';
-  if (!hashOk(config.adminPasswordHash)) config.adminPasswordHash = 'ab'.repeat(32);
+  if (!isValidStoredPasswordHash(config.adminPasswordHash)) {
+    config.adminPasswordHash = SYNTHETIC_BOOT_ARGON2_HASH;
+  }
   if (!config.conversationsOperatorUsername) config.conversationsOperatorUsername = 'panel-operator';
-  if (!hashOk(config.conversationsOperatorPasswordHash)) {
-    config.conversationsOperatorPasswordHash = 'cd'.repeat(32);
+  if (!isValidStoredPasswordHash(config.conversationsOperatorPasswordHash)) {
+    config.conversationsOperatorPasswordHash = SYNTHETIC_BOOT_ARGON2_HASH;
   }
   if (!config.sessionSecret) config.sessionSecret = 'test-session-secret-din434-panel';
   return () => {

@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 import { exclusiveAgentIdentityConflict } from './utils/exclusive-agent-identity.js';
+import { validateAuthCredentialsConfig } from './config-auth-validate.js';
 import {
   clampRetentionBatchSize,
   parsePositiveInt,
@@ -215,12 +216,18 @@ export const config = {
   /** Lista CSV de orígenes permitidos (CORS). Vacío en dev → solo localhost. */
   corsOrigin: process.env.CORS_ORIGIN || '',
   adminUsername: (process.env.ADMIN_USERNAME || '').trim(),
-  adminPasswordHash: (process.env.ADMIN_PASSWORD_HASH || '').trim().toLowerCase(),
+  /** Argon2id PHC; no normalizar a minúsculas (preserva base64 del hash). */
+  adminPasswordHash: (process.env.ADMIN_PASSWORD_HASH || '').trim(),
   conversationsOperatorUsername: (process.env.CONVERSATIONS_OPERATOR_USERNAME || '').trim(),
-  conversationsOperatorPasswordHash: (
-    process.env.CONVERSATIONS_OPERATOR_PASSWORD_HASH || ''
-  ).trim().toLowerCase(),
+  conversationsOperatorPasswordHash: (process.env.CONVERSATIONS_OPERATOR_PASSWORD_HASH || '').trim(),
   sessionSecret: process.env.SESSION_SECRET || '',
+  /** Si true, Express trust proxy activo; req.ip lo define el proxy (p. ej. Nginx). */
+  trustProxy: envFlag('TRUST_PROXY', false),
+  trustProxyHops: (() => {
+    const n = Number(process.env.TRUST_PROXY_HOPS || 1);
+    if (!Number.isInteger(n) || n < 1 || n > 5) return 1;
+    return n;
+  })(),
   googleSheetsEnabled: ['1', 'true', 'yes', 'on'].includes(
     String(process.env.GOOGLE_SHEETS_ENABLED || '').trim().toLowerCase()
   ),
@@ -332,20 +339,7 @@ function hasMetaCritical() {
 }
 
 export const validateConfig = () => {
-  const adminKeys = ['ADMIN_USERNAME', 'ADMIN_PASSWORD_HASH', 'SESSION_SECRET'];
-  const missingAdmin = adminKeys.filter((key) => !process.env[key] || !String(process.env[key]).trim());
-  if (missingAdmin.length > 0) {
-    console.error('❌ Faltan variables de administración obligatorias:', missingAdmin.join(', '));
-    process.exit(1);
-  }
-  if (!/^[a-f0-9]{64}$/.test(config.adminPasswordHash)) {
-    console.error('❌ ADMIN_PASSWORD_HASH debe ser SHA-256 en hexadecimal (64 caracteres).');
-    process.exit(1);
-  }
-  if (String(config.sessionSecret).length < 32) {
-    console.error('❌ SESSION_SECRET debe tener al menos 32 caracteres.');
-    process.exit(1);
-  }
+  validateAuthCredentialsConfig();
 
   const signatureReadiness = assessTwilioSignatureReadiness();
   console.log(JSON.stringify(signatureReadiness));
@@ -365,30 +359,6 @@ export const validateConfig = () => {
     console.warn(
       '⚠️ Firma Twilio inactiva (off). ready=false. El inbound no exige firma. El callback de estado sí la exige.',
     );
-  }
-
-  if (config.conversationsOperatorUsername || config.conversationsOperatorPasswordHash) {
-    if (!config.conversationsOperatorUsername || !config.conversationsOperatorPasswordHash) {
-      console.error(
-        '❌ CONVERSATIONS_OPERATOR_USERNAME y CONVERSATIONS_OPERATOR_PASSWORD_HASH deben definirse juntos.',
-      );
-      process.exit(1);
-    }
-    if (!/^[a-f0-9]{64}$/.test(config.conversationsOperatorPasswordHash)) {
-      console.error(
-        '❌ CONVERSATIONS_OPERATOR_PASSWORD_HASH debe ser SHA-256 en hexadecimal (64 caracteres).',
-      );
-      process.exit(1);
-    }
-    if (
-      config.adminUsername
-      && config.conversationsOperatorUsername.toLowerCase() === config.adminUsername.toLowerCase()
-    ) {
-      console.error(
-        '❌ CONVERSATIONS_OPERATOR_USERNAME no puede ser igual a ADMIN_USERNAME.',
-      );
-      process.exit(1);
-    }
   }
 
   if (envFlag('MANUAL_TAKEOVER_ENABLED')) {

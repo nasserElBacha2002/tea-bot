@@ -27,6 +27,6 @@ targetRules = ["generic-api-key"]
 regexes = ['''abcd1234\.jpg''']
 
 [[allowlists]]
-description = "SHA-256 de ejemplo documentado para la contraseña de demo Tea2026"
+description = "Hash SHA-256 histórico en historial Git (commit 209d254); no reutilizar en .env"
 condition = "AND"
 regexes = ['''e6cb496be6f8ec1bb9ece061e9d5589919c6d63d1cfde5bc0095f78d657ce29d''']

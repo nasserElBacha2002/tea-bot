@@ -14,6 +14,8 @@ import { createSignedSessionToken } from './admin-auth.service.js';
 import { config } from '../config.js';
 import { writeInboundMediaObject } from '../utils/inbound-media-storage.js';
 import { ROLES } from '../auth/roles.js';
+import { isValidStoredPasswordHash } from '../services/password-hash.service.js';
+import { SYNTHETIC_BOOT_ARGON2_HASH } from '../test-helpers/panel-auth-fixtures.js';
 
 const OPERATOR_USER = 'tb-att-operator';
 
@@ -96,8 +98,8 @@ function useOperatorAccount(username) {
     sessionSecret: config.sessionSecret,
   };
   config.conversationsOperatorUsername = username;
-  if (!/^[a-f0-9]{64}$/.test(String(config.conversationsOperatorPasswordHash || ''))) {
-    config.conversationsOperatorPasswordHash = 'ef'.repeat(32);
+  if (!isValidStoredPasswordHash(config.conversationsOperatorPasswordHash || '')) {
+    config.conversationsOperatorPasswordHash = SYNTHETIC_BOOT_ARGON2_HASH;
   }
   if (!config.sessionSecret) config.sessionSecret = 'test-session-secret-din434-attachments';
   return () => {

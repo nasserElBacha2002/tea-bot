@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import {
   createSignedSessionToken,
-  verifyPasswordHash,
   verifySignedSessionToken,
 } from './admin-auth.service.js';
 import { authenticateAdminUser } from './admin-users.service.js';
 import { config } from '../config.js';
 import { ROLES } from '../auth/roles.js';
+import { syntheticArgon2Hash } from '../test-helpers/panel-auth-fixtures.js';
 
 const SECRET = 'x'.repeat(32);
 
@@ -27,11 +27,11 @@ test('token legacy sin rol se trata como admin', () => {
   assert.equal(session?.role, ROLES.ADMIN);
 });
 
-test('authenticateAdminUser distingue admin y operador de conversaciones', () => {
+test('authenticateAdminUser distingue admin y operador de conversaciones', async () => {
   const adminPass = 'AdminPass123!';
   const operatorPass = 'OperatorPass123!';
-  const adminHash = crypto.createHash('sha256').update(adminPass, 'utf8').digest('hex');
-  const operatorHash = crypto.createHash('sha256').update(operatorPass, 'utf8').digest('hex');
+  const adminHash = await syntheticArgon2Hash(adminPass);
+  const operatorHash = await syntheticArgon2Hash(operatorPass);
 
   const saved = {
     adminUsername: config.adminUsername,
@@ -46,24 +46,19 @@ test('authenticateAdminUser distingue admin y operador de conversaciones', () =>
   config.conversationsOperatorPasswordHash = operatorHash;
 
   try {
-    const admin = authenticateAdminUser('admin-user', adminPass);
+    const admin = await authenticateAdminUser('admin-user', adminPass);
     assert.equal(admin?.role, ROLES.ADMIN);
 
-    const operator = authenticateAdminUser('conv-operator', operatorPass);
+    const operator = await authenticateAdminUser('conv-operator', operatorPass);
     assert.equal(operator?.role, ROLES.CONVERSATIONS_ONLY);
 
-    assert.equal(authenticateAdminUser('conv-operator', adminPass), null);
-    assert.equal(authenticateAdminUser('admin-user', operatorPass), null);
+    assert.equal(await authenticateAdminUser('conv-operator', adminPass), null);
+    assert.equal(await authenticateAdminUser('admin-user', operatorPass), null);
+    assert.equal(await authenticateAdminUser('ghost-user', adminPass), null);
   } finally {
     config.adminUsername = saved.adminUsername;
     config.adminPasswordHash = saved.adminPasswordHash;
     config.conversationsOperatorUsername = saved.conversationsOperatorUsername;
     config.conversationsOperatorPasswordHash = saved.conversationsOperatorPasswordHash;
   }
-});
-
-test('verifyPasswordHash valida SHA-256 hex', () => {
-  const hash = crypto.createHash('sha256').update('secret', 'utf8').digest('hex');
-  assert.equal(verifyPasswordHash('secret', hash), true);
-  assert.equal(verifyPasswordHash('wrong', hash), false);
 });
