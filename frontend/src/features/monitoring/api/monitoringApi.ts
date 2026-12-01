@@ -135,6 +135,29 @@ export interface OperationalSummaryResponse {
     activeConversations: number;
     pendingHandoffs: number | null;
     lastBotActivityAt: string | null;
+    unresolvedInPeriod?: number | null;
+    episodeOutcomesInPeriod?: number | null;
+    unresolvedSharePercent?: number | null;
+  };
+  closure?: {
+    period?: {
+      available?: boolean;
+      reason?: string | null;
+      unresolvedInPeriod?: number | null;
+      resolvedInPeriod?: number | null;
+      escalatedInPeriod?: number | null;
+      errorInPeriod?: number | null;
+      unknownInPeriod?: number | null;
+      episodesInPeriod?: number | null;
+      unresolvedShare?: number | null;
+    };
+    snapshot?: {
+      available?: boolean;
+      reason?: string | null;
+      unresolvedRecorded?: number | null;
+      byOutcome?: Record<string, number>;
+    };
+    definitions?: Record<string, string>;
   };
 }
 

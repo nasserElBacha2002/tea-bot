@@ -41,6 +41,8 @@ test('getOperationalSummary responde con MONITORING_ENABLED desacoplado', async 
   assert.equal(summary.available, true);
   assert.ok(summary.cards);
   assert.ok('messagesReceived' in summary.cards);
+  assert.ok('unresolvedInPeriod' in summary.cards);
+  assert.ok(summary.closure?.period);
   assert.equal(typeof summary.monitoringEnabled, 'boolean');
 });
 

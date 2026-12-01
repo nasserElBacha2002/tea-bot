@@ -105,13 +105,13 @@ export function BillingCostsPanel({
 
       {data?.dataQuality.providerConfirmed === 'not_fetched' && (
         <Alert severity="info" sx={{ mb: 1 }}>
-          Costos Twilio/Meta confirmados no sincronizados (fetchUsage deshabilitado por defecto). Se muestran estimaciones SQL.
+          Los costos facturados por Twilio y Meta no se descargaron automáticamente. Los montos provienen de estimaciones calculadas en la base de datos.
         </Alert>
       )}
 
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-        Período efectivo: {data?.effectivePeriod?.startDayAr ?? '—'} → {data?.effectivePeriod?.endDayAr ?? '—'}
-        {data?.generatedAt ? ` · actualizado ${formatMonitoringTime(data.generatedAt)}` : ''}
+        Rango mostrado: {data?.effectivePeriod?.startDayAr ?? '—'} al {data?.effectivePeriod?.endDayAr ?? '—'}
+        {data?.generatedAt ? ` · datos al ${formatMonitoringTime(data.generatedAt)}` : ''}
       </Typography>
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 1 }}>
@@ -132,31 +132,31 @@ export function BillingCostsPanel({
       </Box>
 
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-        Promedio diario {money(data?.indicators.avgDailyUsd)} · por mensaje {money(data?.indicators.avgPerMessageUsd)}
-        · proyección 30d {money(data?.indicators.projectedMonthlyUsd)}
-        {data?.provider.cache?.usageCachedAt ? ` · cache usage ${formatMonitoringTime(data.provider.cache.usageCachedAt)}` : ''}
+        Promedio diario {money(data?.indicators.avgDailyUsd)} · costo por mensaje {money(data?.indicators.avgPerMessageUsd)}
+        · proyección a 30 días {money(data?.indicators.projectedMonthlyUsd)}
+        {data?.provider.cache?.usageCachedAt ? ` · caché de uso: ${formatMonitoringTime(data.provider.cache.usageCachedAt)}` : ''}
       </Typography>
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 2 }}>
         <Box sx={{ flex: '1 1 300px' }}>
-          <DailyBarChart title="Costo diario Twilio (est./conf.) vs Meta" points={costPoints} showDual />
+          <DailyBarChart title="Costo diario: Twilio (estimado/confirmado) y Meta" points={costPoints} showDual />
         </Box>
         <Box sx={{ flex: '1 1 240px' }}>
-          <DailyBarChart title="Mensajes automáticos vs manuales" points={messageMixPoints} showDual />
+          <DailyBarChart title="Mensajes del bot vs mensajes de agentes" points={messageMixPoints} showDual />
         </Box>
       </Box>
 
       <Table size="small">
         <TableHead>
           <TableRow>
-            <TableCell>Fecha AR</TableCell>
-            <TableCell align="right">Inbound</TableCell>
-            <TableCell align="right">Outbound</TableCell>
-            <TableCell align="right">Gratis</TableCell>
+            <TableCell>Fecha</TableCell>
+            <TableCell align="right">Entrantes</TableCell>
+            <TableCell align="right">Salientes</TableCell>
+            <TableCell align="right">En franquicia</TableCell>
             <TableCell align="right">Facturables</TableCell>
-            <TableCell align="right">Twilio</TableCell>
-            <TableCell align="right">Meta</TableCell>
-            <TableCell align="right">Total</TableCell>
+            <TableCell align="right">Twilio (USD)</TableCell>
+            <TableCell align="right">Meta (USD)</TableCell>
+            <TableCell align="right">Total (USD)</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>

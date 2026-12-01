@@ -126,7 +126,10 @@ test('clasificador: provider issue, DB, cuenta Twilio y healthy', () => {
     reconciliationStatus: 'TWILIO_AND_DB_OK',
   });
   assert.equal(provider.status, 'PROVIDER_ISSUE');
-  assert.equal(provider.summary, 'Possible upstream inbound routing issue');
+  assert.equal(
+    provider.summary,
+    'Puede haber un problema de enrutamiento de mensajes entrantes en el proveedor.',
+  );
 
   const db = classifyIncident({
     processUp: true,

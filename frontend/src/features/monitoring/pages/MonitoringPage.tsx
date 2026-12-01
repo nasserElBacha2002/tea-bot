@@ -35,6 +35,13 @@ import {
   type SheetSyncMetricsResponse,
 } from '../api/monitoringApi';
 import { formatMonitoringTime, monitoringBadgeColor } from '../monitoringDisplay';
+import {
+  describeOperationalPeriod,
+  formatDiagnosisStatus,
+  formatDiagnosisSummary,
+  formatMonitoringBadgeLabel,
+  formatQualityRating,
+} from '../monitoringLabels';
 import { DailyBarChart } from '../components/DailyBarChart';
 import { BillingCostsPanel } from '../components/BillingCostsPanel';
 
@@ -45,8 +52,9 @@ function isCanceled(error: unknown) {
 }
 
 function Badge({ value }: { value: string | null | undefined }) {
-  const label = value || 'UNKNOWN';
-  return <Chip size="small" label={label} color={monitoringBadgeColor(label)} />;
+  const raw = value || 'UNKNOWN';
+  const label = formatMonitoringBadgeLabel(raw);
+  return <Chip size="small" label={label} color={monitoringBadgeColor(raw)} />;
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -67,13 +75,28 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function MetricCard({ label, value, loading }: { label: string; value: string | number | null | undefined; loading?: boolean }) {
+function MetricCard({
+  label,
+  value,
+  loading,
+  hint,
+}: {
+  label: string;
+  value: string | number | null | undefined;
+  loading?: boolean;
+  hint?: string;
+}) {
   return (
     <Card variant="outlined" sx={{ height: '100%' }}>
       <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
         <Typography variant="caption" color="text.secondary">{label}</Typography>
         {loading ? <Skeleton width={48} /> : (
           <Typography variant="h6">{value == null ? '—' : value}</Typography>
+        )}
+        {hint && !loading && (
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+            {hint}
+          </Typography>
         )}
       </CardContent>
     </Card>
@@ -356,18 +379,35 @@ export const MonitoringPage: React.FC = () => {
       {sheetsError && <Alert severity="info" sx={{ mb: 2 }}>{sheetsError}</Alert>}
       {data && (
         <Alert severity={data.diagnosis.severity === 'HEALTHY' ? 'success' : data.diagnosis.severity === 'CRITICAL' ? 'error' : 'warning'} sx={{ mb: 2 }}>
-          <strong>{data.diagnosis.status}</strong> — {data.diagnosis.summary}
+          <strong>{formatDiagnosisStatus(data.diagnosis.status)}</strong>
+          {' — '}
+          {formatDiagnosisSummary(data.diagnosis.summary)}
         </Alert>
       )}
 
-      <Typography variant="overline" sx={{ display: 'block', mb: 1 }}>Resumen operativo</Typography>
+      <Typography variant="overline" sx={{ display: 'block', mb: 0.5 }}>Resumen operativo</Typography>
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
+        Mensajes y conversaciones de {describeOperationalPeriod(period ?? '7d')}. Los costos usan el filtro de la sección inferior.
+      </Typography>
       <Grid container spacing={1.5} sx={{ mb: 2 }}>
-        <Grid size={{ xs: 6, sm: 4, md: 2 }}><MetricCard label="Recibidos" value={cards?.messagesReceived} loading={opsLoading && !cards} /></Grid>
-        <Grid size={{ xs: 6, sm: 4, md: 2 }}><MetricCard label="Enviados (WA)" value={cards?.messagesSent} loading={opsLoading && !cards} /></Grid>
-        <Grid size={{ xs: 6, sm: 4, md: 2 }}><MetricCard label="Conv. activas" value={cards?.activeConversations} loading={opsLoading && !cards} /></Grid>
-        <Grid size={{ xs: 6, sm: 4, md: 2 }}><MetricCard label="Deriv. pendientes" value={formatNullableNumber(cards?.pendingHandoffs ?? null)} loading={opsLoading && !cards} /></Grid>
-        <Grid size={{ xs: 6, sm: 4, md: 2 }}><MetricCard label="Fallos entrega" value={formatNullableNumber(cards?.deliveryFailedInPeriod ?? null)} loading={opsLoading && !cards} /></Grid>
-        <Grid size={{ xs: 6, sm: 4, md: 2 }}><MetricCard label="Última actividad" value={cards?.lastBotActivityAt ? formatMonitoringTime(cards.lastBotActivityAt) : '—'} loading={opsLoading && !cards} /></Grid>
+        <Grid size={{ xs: 6, sm: 4, md: 2 }}><MetricCard label="Mensajes recibidos" value={cards?.messagesReceived} loading={opsLoading && !cards} /></Grid>
+        <Grid size={{ xs: 6, sm: 4, md: 2 }}><MetricCard label="Enviados (WhatsApp)" value={cards?.messagesSent} loading={opsLoading && !cards} /></Grid>
+        <Grid size={{ xs: 6, sm: 4, md: 2 }}><MetricCard label="Conversaciones activas" value={cards?.activeConversations} loading={opsLoading && !cards} /></Grid>
+        <Grid size={{ xs: 6, sm: 4, md: 2 }}>
+          <MetricCard
+            label="Terminaron sin resultado"
+            value={formatNullableNumber(cards?.unresolvedInPeriod ?? null)}
+            hint={
+              cards?.unresolvedSharePercent != null && cards?.episodeOutcomesInPeriod != null
+                ? `${cards.unresolvedSharePercent}% de ${cards.episodeOutcomesInPeriod} cierres registrados`
+                : 'Abandono o cierre sin información brindada'
+            }
+            loading={opsLoading && !cards}
+          />
+        </Grid>
+        <Grid size={{ xs: 6, sm: 4, md: 2 }}><MetricCard label="Derivaciones pendientes" value={formatNullableNumber(cards?.pendingHandoffs ?? null)} loading={opsLoading && !cards} /></Grid>
+        <Grid size={{ xs: 6, sm: 4, md: 2 }}><MetricCard label="Envíos fallidos" value={formatNullableNumber(cards?.deliveryFailedInPeriod ?? null)} loading={opsLoading && !cards} /></Grid>
+        <Grid size={{ xs: 6, sm: 4, md: 2 }}><MetricCard label="Última actividad del bot" value={cards?.lastBotActivityAt ? formatMonitoringTime(cards.lastBotActivityAt) : '—'} loading={opsLoading && !cards} /></Grid>
       </Grid>
 
       {lastBillingRefreshAt && (
@@ -401,93 +441,117 @@ export const MonitoringPage: React.FC = () => {
                 <DailyBarChart title="Conversaciones nuevas por día" points={conversationPoints} />
               </Box>
             </Box>
-            <Row label="Automáticos (período)"><Typography variant="body2">{cards?.messagesAutomatic ?? '—'}</Typography></Row>
-            <Row label="Manuales (período)"><Typography variant="body2">{cards?.messagesManual ?? '—'}</Typography></Row>
+            <Row label="Respuestas del bot (período)"><Typography variant="body2">{cards?.messagesAutomatic ?? '—'}</Typography></Row>
+            <Row label="Respuestas de agentes (período)"><Typography variant="body2">{cards?.messagesManual ?? '—'}</Typography></Row>
           </Paper>
 
           <Paper sx={{ p: 2, mb: 2 }}>
-            <Typography variant="overline">Derivaciones humanas</Typography>
-            <Row label="Pendientes"><Typography variant="body2">{formatNullableNumber(handoffs?.current?.pending ?? null)}</Typography></Row>
-            <Row label="Asignadas"><Typography variant="body2">{formatNullableNumber(handoffs?.current?.assigned ?? null)}</Typography></Row>
-            <Row label="Resueltas"><Typography variant="body2">{formatNullableNumber(handoffs?.current?.resolved ?? null)}</Typography></Row>
-            <Row label="Antigüedad pendiente más antigua (min)"><Typography variant="body2">{formatNullableNumber(handoffs?.current?.oldestPendingAgeMinutes ?? null)}</Typography></Row>
-            <Row label="Prom. min hasta asignación"><Typography variant="body2">{formatNullableNumber(handoffs?.period?.avgMinutesToAssign ?? null)}</Typography></Row>
-            <Row label="Prom. min hasta resolución"><Typography variant="body2">{formatNullableNumber(handoffs?.period?.avgMinutesToResolve ?? null)}</Typography></Row>
+            <Typography variant="overline">Cómo terminaron las conversaciones</Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+              Un cierre por conversación: última exportación exitosa en el período (sin contar reintentos fallidos).
+            </Typography>
+            <Row label="Sin resultado (abandono u otros)">
+              <Typography variant="body2">{formatNullableNumber(summary?.cards?.unresolvedInPeriod ?? null)}</Typography>
+            </Row>
+            <Row label="Resueltas por el bot">
+              <Typography variant="body2">{formatNullableNumber(summary?.closure?.period?.resolvedInPeriod ?? null)}</Typography>
+            </Row>
+            <Row label="Derivadas a un humano">
+              <Typography variant="body2">{formatNullableNumber(summary?.closure?.period?.escalatedInPeriod ?? null)}</Typography>
+            </Row>
+            <Row label="Total de cierres registrados">
+              <Typography variant="body2">{formatNullableNumber(summary?.closure?.period?.episodesInPeriod ?? null)}</Typography>
+            </Row>
+            <Row label="Porcentaje sin resultado">
+              <Typography variant="body2">
+                {summary?.cards?.unresolvedSharePercent != null ? `${summary.cards.unresolvedSharePercent}%` : '—'}
+              </Typography>
+            </Row>
           </Paper>
 
           <Paper sx={{ p: 2, mb: 2 }}>
-            <Typography variant="overline">Integraciones</Typography>
-            <Row label="Backend"><Badge value={data.bot.process.up ? 'UP' : 'DOWN'} /></Row>
-            <Row label="SQL Server"><Badge value={data.bot.database.ok ? 'CONNECTED' : 'DB_ISSUE'} /></Row>
-            <Row label="Runtime"><Badge value={data.bot.operationalState} /></Row>
-            <Row label="Twilio scheduler"><Badge value={data.monitoringEnabled ? (data.twilio.status || 'UNKNOWN') : 'DISABLED'} /></Row>
-            <Row label="Google Sheets jobs"><Badge value={sheets?.sheetSync?.available === false ? 'N/A' : `${sheets?.sheetSync?.pending ?? '—'} pend.`} /></Row>
-            <Row label="Último sync OK"><Typography variant="body2">{formatMonitoringTime(sheets?.sheetSync?.lastSuccessAt ?? null)}</Typography></Row>
-            <Row label="Retención"><Badge value={data.jobs.conversationRetention.enabled ? 'ENABLED' : 'DISABLED'} /></Row>
-            <Row label="Última retención"><Typography variant="body2">{formatMonitoringTime(data.jobs.conversationRetention.lastRun)}</Typography></Row>
+            <Typography variant="overline">Atención humana</Typography>
+            <Row label="Esperando agente"><Typography variant="body2">{formatNullableNumber(handoffs?.current?.pending ?? null)}</Typography></Row>
+            <Row label="Con agente asignado"><Typography variant="body2">{formatNullableNumber(handoffs?.current?.assigned ?? null)}</Typography></Row>
+            <Row label="Casos cerrados por agente"><Typography variant="body2">{formatNullableNumber(handoffs?.current?.resolved ?? null)}</Typography></Row>
+            <Row label="Espera más antigua (minutos)"><Typography variant="body2">{formatNullableNumber(handoffs?.current?.oldestPendingAgeMinutes ?? null)}</Typography></Row>
+            <Row label="Promedio hasta asignar (min)"><Typography variant="body2">{formatNullableNumber(handoffs?.period?.avgMinutesToAssign ?? null)}</Typography></Row>
+            <Row label="Promedio hasta resolver (min)"><Typography variant="body2">{formatNullableNumber(handoffs?.period?.avgMinutesToResolve ?? null)}</Typography></Row>
+          </Paper>
+
+          <Paper sx={{ p: 2, mb: 2 }}>
+            <Typography variant="overline">Servicios conectados</Typography>
+            <Row label="Servidor del bot"><Badge value={data.bot.process.up ? 'UP' : 'DOWN'} /></Row>
+            <Row label="Base de datos"><Badge value={data.bot.database.ok ? 'CONNECTED' : 'DB_ISSUE'} /></Row>
+            <Row label="Estado del bot"><Badge value={data.bot.operationalState} /></Row>
+            <Row label="Chequeos programados de Twilio"><Badge value={data.monitoringEnabled ? (data.twilio.status || 'UNKNOWN') : 'DISABLED'} /></Row>
+            <Row label="Trabajos de Google Sheets"><Badge value={sheets?.sheetSync?.available === false ? 'N/A' : `${sheets?.sheetSync?.pending ?? '—'} pend.`} /></Row>
+            <Row label="Última sincronización correcta"><Typography variant="body2">{formatMonitoringTime(sheets?.sheetSync?.lastSuccessAt ?? null)}</Typography></Row>
+            <Row label="Limpieza de datos antigua"><Badge value={data.jobs.conversationRetention.enabled ? 'ENABLED' : 'DISABLED'} /></Row>
+            <Row label="Última limpieza"><Typography variant="body2">{formatMonitoringTime(data.jobs.conversationRetention.lastRun)}</Typography></Row>
           </Paper>
 
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
-            <Section title="Bot status">
-              <Row label="Process"><Badge value={data.bot.process.up ? 'UP' : 'DOWN'} /></Row>
-              <Row label="Bot"><Badge value={data.bot.operationalState} /></Row>
-              <Row label="Database"><Badge value={data.bot.database.ok ? 'CONNECTED' : 'DB_ISSUE'} /></Row>
-              <Row label="Flows"><Typography variant="body2">{data.bot.flowsLoaded ? 'Cargados' : 'Sin flujo publicado'}</Typography></Row>
-              <Row label="Last processed"><Typography variant="body2">{formatMonitoringTime(data.bot.activity.lastProcessedAt)}</Typography></Row>
+            <Section title="Estado del bot">
+              <Row label="Proceso"><Badge value={data.bot.process.up ? 'UP' : 'DOWN'} /></Row>
+              <Row label="Modo operativo"><Badge value={data.bot.operationalState} /></Row>
+              <Row label="Base de datos"><Badge value={data.bot.database.ok ? 'CONNECTED' : 'DB_ISSUE'} /></Row>
+              <Row label="Flujos publicados"><Typography variant="body2">{data.bot.flowsLoaded ? 'Cargados' : 'Sin flujo publicado'}</Typography></Row>
+              <Row label="Último mensaje procesado"><Typography variant="body2">{formatMonitoringTime(data.bot.activity.lastProcessedAt)}</Typography></Row>
             </Section>
-            <Section title="Twilio">
-              <Row label="Account"><Badge value={data.twilio.accountStatus || data.twilio.status} /></Row>
-              <Row label="Balance"><Typography variant="body2">{data.balance.balance == null ? '—' : `$${data.balance.balance.toFixed(2)}`}</Typography></Row>
-              <Row label="Balance level"><Badge value={data.balance.severity} /></Row>
-              <Row label="Days left"><Typography variant="body2">{data.balance.estimatedDaysRemaining ?? '—'}</Typography></Row>
+            <Section title="Cuenta Twilio">
+              <Row label="Estado de cuenta"><Badge value={data.twilio.accountStatus || data.twilio.status} /></Row>
+              <Row label="Saldo"><Typography variant="body2">{data.balance.balance == null ? '—' : `USD ${data.balance.balance.toFixed(2)}`}</Typography></Row>
+              <Row label="Nivel de saldo"><Badge value={data.balance.severity} /></Row>
+              <Row label="Días estimados restantes"><Typography variant="body2">{data.balance.estimatedDaysRemaining ?? '—'}</Typography></Row>
             </Section>
-            <Section title="WhatsApp sender">
-              <Row label="Sender"><Badge value={data.twilio.senderStatus || 'UNKNOWN'} /></Row>
-              <Row label="Quality"><Typography variant="body2">{data.twilio.qualityRating || '—'}</Typography></Row>
-              <Row label="Checked"><Typography variant="body2">{formatMonitoringTime(data.twilio.checkedAt)}</Typography></Row>
+            <Section title="Número WhatsApp">
+              <Row label="Estado del emisor"><Badge value={data.twilio.senderStatus || 'UNKNOWN'} /></Row>
+              <Row label="Calidad"><Typography variant="body2">{formatQualityRating(data.twilio.qualityRating)}</Typography></Row>
+              <Row label="Última verificación"><Typography variant="body2">{formatMonitoringTime(data.twilio.checkedAt)}</Typography></Row>
             </Section>
-            <Section title="Database">
-              <Row label="Ping"><Badge value={data.bot.database.ok ? 'CONNECTED' : 'DB_ISSUE'} /></Row>
-              <Row label="Latency"><Typography variant="body2">{data.bot.database.latencyMs == null ? '—' : `${data.bot.database.latencyMs} ms`}</Typography></Row>
+            <Section title="Base de datos">
+              <Row label="Conexión"><Badge value={data.bot.database.ok ? 'CONNECTED' : 'DB_ISSUE'} /></Row>
+              <Row label="Latencia"><Typography variant="body2">{data.bot.database.latencyMs == null ? '—' : `${data.bot.database.latencyMs} ms`}</Typography></Row>
             </Section>
-            <Section title="Last activity">
-              <Row label="Inbound"><Typography variant="body2">{formatMonitoringTime(data.bot.activity.lastInboundAt)}</Typography></Row>
-              <Row label="Outbound"><Typography variant="body2">{formatMonitoringTime(data.bot.activity.lastOutboundAt)}</Typography></Row>
-              <Row label="Successful flow"><Typography variant="body2">{formatMonitoringTime(data.bot.activity.lastSuccessfulFlowAt)}</Typography></Row>
-              <Row label="Last error"><Typography variant="body2">{formatMonitoringTime(data.bot.activity.lastErrorAt)}</Typography></Row>
+            <Section title="Últimos eventos">
+              <Row label="Último entrante"><Typography variant="body2">{formatMonitoringTime(data.bot.activity.lastInboundAt)}</Typography></Row>
+              <Row label="Último saliente"><Typography variant="body2">{formatMonitoringTime(data.bot.activity.lastOutboundAt)}</Typography></Row>
+              <Row label="Último flujo exitoso"><Typography variant="body2">{formatMonitoringTime(data.bot.activity.lastSuccessfulFlowAt)}</Typography></Row>
+              <Row label="Último error"><Typography variant="body2">{formatMonitoringTime(data.bot.activity.lastErrorAt)}</Typography></Row>
             </Section>
-            <Section title="Message traffic">
-              <Typography variant="caption" color="text.secondary">Last 60 min</Typography>
-              <Row label="Inbound"><Typography variant="body2">{last60?.inbound ?? '—'}</Typography></Row>
-              <Row label="Outbound"><Typography variant="body2">{last60?.outbound ?? '—'}</Typography></Row>
-              <Row label="Failed"><Typography variant="body2">{last60?.failed ?? '—'}</Typography></Row>
-              <Row label="Processed"><Typography variant="body2">{last60?.processed ?? '—'}</Typography></Row>
-              <Typography variant="caption" color="text.secondary">Last 15 min / 24 h inbound</Typography>
-              <Row label="15 min"><Typography variant="body2">{activity?.last15m?.inbound ?? '—'}</Typography></Row>
-              <Row label="24 h"><Typography variant="body2">{activity?.last24h?.inbound ?? '—'}</Typography></Row>
+            <Section title="Tráfico reciente">
+              <Typography variant="caption" color="text.secondary">Últimos 60 minutos</Typography>
+              <Row label="Entrantes"><Typography variant="body2">{last60?.inbound ?? '—'}</Typography></Row>
+              <Row label="Salientes"><Typography variant="body2">{last60?.outbound ?? '—'}</Typography></Row>
+              <Row label="Fallidos"><Typography variant="body2">{last60?.failed ?? '—'}</Typography></Row>
+              <Row label="Procesados"><Typography variant="body2">{last60?.processed ?? '—'}</Typography></Row>
+              <Typography variant="caption" color="text.secondary">Entrantes en 15 min / 24 h</Typography>
+              <Row label="15 minutos"><Typography variant="body2">{activity?.last15m?.inbound ?? '—'}</Typography></Row>
+              <Row label="24 horas"><Typography variant="body2">{activity?.last24h?.inbound ?? '—'}</Typography></Row>
             </Section>
-            <Section title="Delivery status">
-              <Row label="Delivered"><Typography variant="body2">{last60?.delivered ?? '—'}</Typography></Row>
-              <Row label="Read"><Typography variant="body2">{last60?.read ?? '—'}</Typography></Row>
-              <Row label="Delivery rate"><Typography variant="body2">{activity?.delivery?.deliveryRate == null ? '—' : `${activity.delivery.deliveryRate}%`}</Typography></Row>
-              <Row label="Failure rate"><Typography variant="body2">{activity?.delivery?.failureRate == null ? '—' : `${activity.delivery.failureRate}%`}</Typography></Row>
-              <Row label="Top errors"><Typography variant="body2">{activity?.delivery?.topErrorCodes?.map((item) => `${item.code} (${item.count})`).join(', ') || '—'}</Typography></Row>
+            <Section title="Entrega de mensajes">
+              <Row label="Entregados"><Typography variant="body2">{last60?.delivered ?? '—'}</Typography></Row>
+              <Row label="Leídos"><Typography variant="body2">{last60?.read ?? '—'}</Typography></Row>
+              <Row label="Tasa de entrega"><Typography variant="body2">{activity?.delivery?.deliveryRate == null ? '—' : `${activity.delivery.deliveryRate}%`}</Typography></Row>
+              <Row label="Tasa de fallo"><Typography variant="body2">{activity?.delivery?.failureRate == null ? '—' : `${activity.delivery.failureRate}%`}</Typography></Row>
+              <Row label="Errores frecuentes"><Typography variant="body2">{activity?.delivery?.topErrorCodes?.map((item) => `${item.code} (${item.count})`).join(', ') || '—'}</Typography></Row>
             </Section>
-            <Section title="Jobs">
-              <Row label="Retention"><Badge value={data.jobs.conversationRetention.enabled ? 'ENABLED' : 'DISABLED'} /></Row>
-              <Row label="Last status"><Badge value={data.jobs.conversationRetention.lastStatus || 'UNKNOWN'} /></Row>
-              <Row label="Last run"><Typography variant="body2">{formatMonitoringTime(data.jobs.conversationRetention.lastRun)}</Typography></Row>
-              <Row label="Last deleted"><Typography variant="body2">{data.jobs.conversationRetention.lastDeleted ?? '—'}</Typography></Row>
-              <Row label="Reconciliation"><Badge value={data.reconciliation.status} /></Row>
-              <Row label="Sheet jobs fallidos"><Typography variant="body2">{sheets?.sheetSync?.failed ?? '—'}</Typography></Row>
+            <Section title="Tareas en segundo plano">
+              <Row label="Retención de datos"><Badge value={data.jobs.conversationRetention.enabled ? 'ENABLED' : 'DISABLED'} /></Row>
+              <Row label="Último resultado"><Badge value={data.jobs.conversationRetention.lastStatus || 'UNKNOWN'} /></Row>
+              <Row label="Última ejecución"><Typography variant="body2">{formatMonitoringTime(data.jobs.conversationRetention.lastRun)}</Typography></Row>
+              <Row label="Registros eliminados"><Typography variant="body2">{data.jobs.conversationRetention.lastDeleted ?? '—'}</Typography></Row>
+              <Row label="Conciliación Twilio ↔ BD"><Badge value={data.reconciliation.status} /></Row>
+              <Row label="Exportaciones a Sheets fallidas"><Typography variant="body2">{sheets?.sheetSync?.failed ?? '—'}</Typography></Row>
             </Section>
-            <Section title="Recent incidents">
-              {data.incidents.length === 0 && <Typography variant="body2">Sin incidentes.</Typography>}
+            <Section title="Incidentes recientes">
+              {data.incidents.length === 0 && <Typography variant="body2">No hay incidentes registrados.</Typography>}
               {data.incidents.slice(0, 8).map((incident) => (
                 <Box key={incident.id} sx={{ py: 0.75 }}>
                   <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                     <Badge value={incident.status} />
-                    <Typography variant="body2">{incident.summary}</Typography>
+                    <Typography variant="body2">{formatDiagnosisSummary(incident.summary)}</Typography>
                   </Box>
                   <Typography variant="caption" color="text.secondary">{formatMonitoringTime(incident.startedAt)}</Typography>
                 </Box>
@@ -496,7 +560,7 @@ export const MonitoringPage: React.FC = () => {
           </Box>
           {!data.monitoringEnabled && (
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
-              MONITORING_ENABLED está apagado. Las métricas SQL siguen disponibles; Twilio programado, anomalías y alertas no se consultan.
+              El monitoreo programado de Twilio está desactivado (MONITORING_ENABLED). Las métricas desde la base de datos siguen visibles; alertas y consultas periódicas a Twilio no se ejecutan.
             </Typography>
           )}
         </>

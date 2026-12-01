@@ -179,7 +179,7 @@ describe('MonitoringPage', () => {
         <MonitoringPage />
       </ThemeProvider>,
     );
-    expect(await screen.findByText(/Possible upstream inbound routing issue/)).toBeTruthy();
+    expect(await screen.findByText(/enrutamiento de mensajes entrantes/i)).toBeTruthy();
     expect(await screen.findByText(/panel económico/i)).toBeTruthy();
   });
 
@@ -189,8 +189,8 @@ describe('MonitoringPage', () => {
         <MonitoringPage />
       </ThemeProvider>,
     );
-    expect(await screen.findByText(/Possible upstream inbound routing issue/)).toBeTruthy();
-    expect(screen.getByText('ONLINE')).toBeTruthy();
-    expect(screen.getByText('$49.89')).toBeTruthy();
+    expect(await screen.findByText(/enrutamiento de mensajes entrantes/i)).toBeTruthy();
+    expect(screen.getByText('En línea')).toBeTruthy();
+    expect(screen.getByText('USD 49.89')).toBeTruthy();
   });
 });

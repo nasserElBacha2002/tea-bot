@@ -27,6 +27,36 @@ function windowMeta(row) {
   });
 }
 
+const EMPTY_CLOSURE_PERIOD = {
+  available: false,
+  reason: 'QUERY_FAILED',
+  unresolvedInPeriod: null,
+  resolvedInPeriod: null,
+  escalatedInPeriod: null,
+  errorInPeriod: null,
+  episodesInPeriod: null,
+  unresolvedShare: null,
+  unknownInPeriod: null,
+};
+
+async function loadClosureMetrics(asOf, days) {
+  try {
+    const [period, snapshot] = await Promise.all([
+      metricsRepo.getConversationClosurePeriodStats(asOf, days),
+      metricsRepo.getConversationClosureSnapshot(),
+    ]);
+    return { period, snapshot };
+  } catch (error) {
+    console.warn(
+      `[MonitoringMetrics] closure_metrics_failed reason=${error instanceof Error ? error.message : String(error)}`,
+    );
+    return {
+      period: { ...EMPTY_CLOSURE_PERIOD },
+      snapshot: { available: false, reason: 'QUERY_FAILED', unresolvedRecorded: null },
+    };
+  }
+}
+
 export async function getDailyMetrics({ days, asOf }) {
   if (!isConversationDbEnabled()) {
     return { ...disabledPayload('database_disabled'), data: null };
@@ -143,6 +173,7 @@ export async function getOperationalSummary({ days, asOf }) {
     repository.readLatestActivity(),
     pingDatabase(),
   ]);
+  const { period: closurePeriod, snapshot: closureSnapshot } = await loadClosureMetrics(asOf, days);
 
   const lastActivity = [
     latestActivity.lastInboundAt,
@@ -171,9 +202,22 @@ export async function getOperationalSummary({ days, asOf }) {
       pendingHandoffs: handoffs.pending,
       registeredErrorsInPeriod: deliveryFailed,
       lastBotActivityAt: lastActivity ? new Date(lastActivity).toISOString() : null,
+      unresolvedInPeriod: closurePeriod?.unresolvedInPeriod ?? null,
+      episodeOutcomesInPeriod: closurePeriod?.episodesInPeriod ?? null,
+      unresolvedSharePercent: closurePeriod?.unresolvedShare ?? null,
     },
     messages,
     conversations,
+    closure: {
+      period: closurePeriod,
+      snapshot: closureSnapshot,
+      definitions: {
+        unresolvedInPeriod:
+          'Último cierre exportado por conversación en la ventana (sin resolución: abandono, inactividad o cancelación).',
+        unresolvedSharePercent:
+          'Sin resolución sobre episodios contables (excluye estados desconocidos y export fallidos).',
+      },
+    },
     handoffs,
     sheetSync,
     database: dbPing,

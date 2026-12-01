@@ -1,0 +1,464 @@
+
+=== conversation_by_status ===
+[
+  {
+    "status": "bot",
+    "cnt": 395
+  },
+  {
+    "status": "assigned",
+    "cnt": 2
+  }
+]
+
+=== closed_conversations ===
+[
+  {
+    "closed": 0
+  }
+]
+
+=== sheet_final_status ===
+[
+  {
+    "final_status": "abandoned",
+    "export_status": "appended",
+    "cnt": 364
+  },
+  {
+    "final_status": "abandoned",
+    "export_status": "updated",
+    "cnt": 7
+  }
+]
+
+=== sessions_by_status ===
+[
+  {
+    "status": "ended",
+    "cnt": 260
+  },
+  {
+    "status": "active",
+    "cnt": 222
+  },
+  {
+    "status": "paused",
+    "cnt": 2
+  }
+]
+
+=== top_current_nodes ===
+[
+  {
+    "current_node_key": null,
+    "status": "bot",
+    "cnt": 154
+  },
+  {
+    "current_node_key": "no_pd_informes",
+    "status": "bot",
+    "cnt": 42
+  },
+  {
+    "current_node_key": "collect_email",
+    "status": "bot",
+    "cnt": 30
+  },
+  {
+    "current_node_key": "welcome",
+    "status": "bot",
+    "cnt": 24
+  },
+  {
+    "current_node_key": "no_dist_informes",
+    "status": "bot",
+    "cnt": 23
+  },
+  {
+    "current_node_key": "no_pd_charla",
+    "status": "bot",
+    "cnt": 19
+  },
+  {
+    "current_node_key": "conversation_resolved",
+    "status": "bot",
+    "cnt": 17
+  },
+  {
+    "current_node_key": "fallback_global",
+    "status": "bot",
+    "cnt": 13
+  },
+  {
+    "current_node_key": "no_pg_informes",
+    "status": "bot",
+    "cnt": 10
+  },
+  {
+    "current_node_key": "no_dist_charla",
+    "status": "bot",
+    "cnt": 9
+  },
+  {
+    "current_node_key": "no_menu",
+    "status": "bot",
+    "cnt": 9
+  },
+  {
+    "current_node_key": "si_menu",
+    "status": "bot",
+    "cnt": 9
+  },
+  {
+    "current_node_key": "no_pg_charla",
+    "status": "bot",
+    "cnt": 5
+  },
+  {
+    "current_node_key": "si_pd_sec_menu",
+    "status": "bot",
+    "cnt": 4
+  },
+  {
+    "current_node_key": "rrhh_info",
+    "status": "bot",
+    "cnt": 3
+  },
+  {
+    "current_node_key": "human_handoff",
+    "status": "assigned",
+    "cnt": 2
+  },
+  {
+    "current_node_key": "no_licenciatura_info",
+    "status": "bot",
+    "cnt": 2
+  },
+  {
+    "current_node_key": "no_otros_menu",
+    "status": "bot",
+    "cnt": 2
+  },
+  {
+    "current_node_key": "si_dist_lic_a",
+    "status": "bot",
+    "cnt": 2
+  },
+  {
+    "current_node_key": "si_pd_direccion",
+    "status": "bot",
+    "cnt": 2
+  },
+  {
+    "current_node_key": "si_presenciales_tipo",
+    "status": "bot",
+    "cnt": 2
+  },
+  {
+    "current_node_key": "si_pd_lic_menu",
+    "status": "bot",
+    "cnt": 1
+  },
+  {
+    "current_node_key": "si_pd_admin_menu",
+    "status": "bot",
+    "cnt": 1
+  },
+  {
+    "current_node_key": "si_pd_admin_c",
+    "status": "bot",
+    "cnt": 1
+  },
+  {
+    "current_node_key": "si_pd_admin_b",
+    "status": "bot",
+    "cnt": 1
+  }
+]
+
+=== idle_buckets_non_closed ===
+[
+  {
+    "bucket": "d1_7",
+    "cnt": 69
+  },
+  {
+    "bucket": "h1_24",
+    "cnt": 20
+  },
+  {
+    "bucket": "over_7d",
+    "cnt": 305
+  },
+  {
+    "bucket": "under_1h",
+    "cnt": 3
+  }
+]
+
+=== exports_abandoned_conversation_still_bot ===
+[
+  {
+    "cnt": 369
+  }
+]
+
+=== classification_modality_query ===
+[
+  {
+    "modality": "presencial",
+    "primary_query": "Carrera presencial - Periodismo deportivo - Informes",
+    "cnt": 98
+  },
+  {
+    "modality": null,
+    "primary_query": null,
+    "cnt": 64
+  },
+  {
+    "modality": "presencial",
+    "primary_query": "Carrera presencial - Periodismo deportivo - Charla informativa",
+    "cnt": 51
+  },
+  {
+    "modality": "distancia",
+    "primary_query": "Carreras a distancia - Informes",
+    "cnt": 39
+  },
+  {
+    "modality": "presencial",
+    "primary_query": "Carrera presencial - Periodismo general - Informes",
+    "cnt": 20
+  },
+  {
+    "modality": "presencial",
+    "primary_query": "Carrera presencial - Periodismo deportivo - Secretaría",
+    "cnt": 17
+  },
+  {
+    "modality": "distancia",
+    "primary_query": "Carreras a distancia - Charla informativa",
+    "cnt": 16
+  },
+  {
+    "modality": "presencial",
+    "primary_query": "Carrera presencial - Periodismo general - Charla informativa",
+    "cnt": 11
+  },
+  {
+    "modality": "presencial",
+    "primary_query": "Carrera presencial - Periodismo deportivo",
+    "cnt": 10
+  },
+  {
+    "modality": "presencial",
+    "primary_query": "Carrera presencial - Periodismo deportivo - Administración",
+    "cnt": 9
+  },
+  {
+    "modality": null,
+    "primary_query": "Cursos",
+    "cnt": 7
+  },
+  {
+    "modality": "distancia",
+    "primary_query": "Carreras a distancia",
+    "cnt": 5
+  },
+  {
+    "modality": "presencial",
+    "primary_query": "Carrera presencial - Periodismo deportivo - Dirección",
+    "cnt": 4
+  },
+  {
+    "modality": null,
+    "primary_query": "Recursos humanos",
+    "cnt": 4
+  },
+  {
+    "modality": null,
+    "primary_query": "Archivo",
+    "cnt": 3
+  },
+  {
+    "modality": "presencial",
+    "primary_query": "Carreras presenciales",
+    "cnt": 3
+  },
+  {
+    "modality": null,
+    "primary_query": "Licenciatura",
+    "cnt": 3
+  },
+  {
+    "modality": null,
+    "primary_query": "Prensa",
+    "cnt": 2
+  },
+  {
+    "modality": null,
+    "primary_query": "Otro",
+    "cnt": 2
+  },
+  {
+    "modality": "distancia",
+    "primary_query": "Carreras a distancia - Administración",
+    "cnt": 1
+  }
+]
+
+=== classification_node_reason ===
+[
+  {
+    "matched_node": "no_pd_informes",
+    "specific_reason": "informes",
+    "cnt": 98
+  },
+  {
+    "matched_node": null,
+    "specific_reason": null,
+    "cnt": 64
+  },
+  {
+    "matched_node": "no_pd_charla",
+    "specific_reason": "charla",
+    "cnt": 51
+  },
+  {
+    "matched_node": "no_dist_informes",
+    "specific_reason": "informes",
+    "cnt": 39
+  },
+  {
+    "matched_node": "no_pg_informes",
+    "specific_reason": "informes",
+    "cnt": 19
+  },
+  {
+    "matched_node": "no_dist_charla",
+    "specific_reason": "charla",
+    "cnt": 16
+  },
+  {
+    "matched_node": "no_pg_charla",
+    "specific_reason": "charla",
+    "cnt": 11
+  },
+  {
+    "matched_node": "si_pd_sec_menu",
+    "specific_reason": "secretaria",
+    "cnt": 6
+  },
+  {
+    "matched_node": "no_cursos_info",
+    "specific_reason": null,
+    "cnt": 5
+  },
+  {
+    "matched_node": "no_licenciatura_info",
+    "specific_reason": null,
+    "cnt": 4
+  },
+  {
+    "matched_node": "si_pd_direccion",
+    "specific_reason": "direccion",
+    "cnt": 4
+  },
+  {
+    "matched_node": "no_otros_menu",
+    "specific_reason": "otro",
+    "cnt": 4
+  },
+  {
+    "matched_node": "rrhh_info",
+    "specific_reason": "rrhh",
+    "cnt": 4
+  },
+  {
+    "matched_node": "si_cursos_info",
+    "specific_reason": null,
+    "cnt": 3
+  },
+  {
+    "matched_node": "no_pd_menu",
+    "specific_reason": null,
+    "cnt": 3
+  },
+  {
+    "matched_node": "si_pd_admin_a",
+    "specific_reason": "administracion",
+    "cnt": 3
+  },
+  {
+    "matched_node": "archivo_info",
+    "specific_reason": "archivo",
+    "cnt": 3
+  },
+  {
+    "matched_node": "si_pd_sec_e",
+    "specific_reason": "secretaria",
+    "cnt": 3
+  },
+  {
+    "matched_node": "si_dist_lic_a",
+    "specific_reason": null,
+    "cnt": 2
+  },
+  {
+    "matched_node": "si_presenciales_tipo",
+    "specific_reason": null,
+    "cnt": 2
+  }
+]
+
+=== message_count_stats ===
+[
+  {
+    "avg_msgs": 21.297229219143578,
+    "max_msgs": 106,
+    "min_msgs": 2
+  }
+]
+
+=== conversation_duration_minutes ===
+[
+  {
+    "avg_minutes": 4254.332493702771,
+    "max_minutes": 75894
+  }
+]
+
+=== handoffs_by_status ===
+[
+  {
+    "status": "resolved",
+    "cnt": 256
+  },
+  {
+    "status": "assigned",
+    "cnt": 2
+  }
+]
+
+=== resolved_handoffs_without_closed_conv ===
+[
+  {
+    "cnt": 256
+  }
+]
+
+=== recent_30d_exports ===
+[
+  {
+    "final_status": "abandoned",
+    "cnt": 340
+  }
+]
+
+=== non_abandoned_exports_ever ===
+[
+  {
+    "cnt": 0
+  }
+]

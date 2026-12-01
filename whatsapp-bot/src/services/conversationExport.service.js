@@ -24,6 +24,10 @@ import {
   isRecoverableExportException,
   SHEET_EXPORT_OUTCOMES,
 } from './sheet-export-outcome.js';
+import {
+  classifyClosureFromFinalStatus,
+  CLOSURE_OUTCOMES,
+} from '../utils/conversation-closure-outcome.js';
 
 const HUMAN_ESCALATION_STATUSES = new Set(['human_handoff', 'fallback_handoff']);
 
@@ -307,6 +311,29 @@ class ConversationExportService {
           + (trackingConflict ? ' trackingConflict=1' : '')
           + (res.operation ? ` sheetOp=${res.operation}` : ''),
         );
+      }
+
+      const exportConfirmed = classified.exported
+        || shouldPersistPrimaryExportedAt(classified.outcome)
+        || shouldPersistEscalationExportedAt(classified.outcome);
+      if (exportConfirmed && conversationId) {
+        const { closureOutcome, closureReasonCode } = classifyClosureFromFinalStatus(
+          finalStatus,
+          context.reason,
+        );
+        if (closureOutcome && closureOutcome !== CLOSURE_OUTCOMES.unknown) {
+          try {
+            await conversationRepository.recordEpisodeClosure(conversationId, {
+              closureOutcome,
+              closureReasonCode,
+              episodeEndedAt: nowIso,
+            });
+          } catch (closureErr) {
+            console.warn(
+              `[ConversationExport] episode_closure_persist_failed conversationId=${conversationId}: ${closureErr.message}`,
+            );
+          }
+        }
       }
 
       if (mutateRuntimeSession) {

@@ -217,19 +217,19 @@ export function classifyIncident(signals) {
   const balanceSeverity = signals.balanceSeverity || null;
 
   if (!signals.processUp) {
-    return result('BACKEND_ISSUE', 'CRITICAL', 'Bot process is not running', used);
+    return result('BACKEND_ISSUE', 'CRITICAL', 'El proceso del bot no está en ejecución.', used);
   }
   if (!signals.databaseOk) {
-    return result('DB_ISSUE', 'CRITICAL', 'Database is not reachable', used);
+    return result('DB_ISSUE', 'CRITICAL', 'No se puede conectar a la base de datos.', used);
   }
   if (signals.accountStatus && !accountActive(signals.accountStatus)) {
-    return result('TWILIO_ACCOUNT_ISSUE', 'CRITICAL', 'Twilio account is not active', used);
+    return result('TWILIO_ACCOUNT_ISSUE', 'CRITICAL', 'La cuenta de Twilio no está activa.', used);
   }
   if ((balance != null && balance <= 0) || balanceSeverity === 'EMERGENCY') {
-    return result('TWILIO_ACCOUNT_ISSUE', 'CRITICAL', 'Twilio balance is at an emergency level', used);
+    return result('TWILIO_ACCOUNT_ISSUE', 'CRITICAL', 'El saldo de Twilio está en nivel de emergencia.', used);
   }
   if (signals.senderStatus && !senderOnline(signals.senderStatus)) {
-    return result('TWILIO_SENDER_ISSUE', 'CRITICAL', 'WhatsApp sender is not ONLINE', used);
+    return result('TWILIO_SENDER_ISSUE', 'CRITICAL', 'El número de WhatsApp no está en línea.', used);
   }
   const upstreamPattern = Boolean(signals.inboundAnomaly)
     && accountActive(signals.accountStatus)
@@ -242,7 +242,7 @@ export function classifyIncident(signals) {
     return result(
       'PROVIDER_ISSUE',
       'CRITICAL',
-      'Possible upstream inbound routing issue',
+      'Puede haber un problema de enrutamiento de mensajes entrantes en el proveedor.',
       used,
     );
   }
@@ -250,37 +250,37 @@ export function classifyIncident(signals) {
     return result(
       'BACKEND_ISSUE',
       'DEGRADED',
-      'Twilio received messages that are not in the database',
+      'Twilio registró mensajes que no están en la base de datos.',
       used,
     );
   }
   if (signals.failureRateHigh) {
-    return result('OUTBOUND_DELIVERY_ISSUE', 'DEGRADED', 'Outbound failure rate is high', used);
+    return result('OUTBOUND_DELIVERY_ISSUE', 'DEGRADED', 'La tasa de fallos de envío es alta.', used);
   }
   if (signals.inboundAnomaly && Number(signals.outboundRecent) === 0) {
     return result(
       'NO_ACTIVITY',
       'DEGRADED',
-      'No recent inbound or outbound against an expected baseline',
+      'No hay actividad entrante ni saliente reciente respecto a lo habitual.',
       used,
     );
   }
   if (balanceSeverity === 'CRITICAL' || balanceSeverity === 'WARNING') {
-    return result('TWILIO_ACCOUNT_ISSUE', 'DEGRADED', 'Twilio balance is below the configured threshold', used);
+    return result('TWILIO_ACCOUNT_ISSUE', 'DEGRADED', 'El saldo de Twilio está por debajo del umbral configurado.', used);
   }
   if (signals.twilioCheckOk === false) {
-    return result('UNKNOWN', 'DEGRADED', 'Twilio health check failed', used);
+    return result('UNKNOWN', 'DEGRADED', 'Falló la verificación de salud de Twilio.', used);
   }
   if (!signals.flowsLoaded) {
-    return result('BACKEND_ISSUE', 'DEGRADED', 'No published flow is loaded', used);
+    return result('BACKEND_ISSUE', 'DEGRADED', 'No hay un flujo publicado cargado.', used);
   }
   if (signals.recentError) {
-    return result('BACKEND_ISSUE', 'DEGRADED', 'A recent processing error is the latest signal', used);
+    return result('BACKEND_ISSUE', 'DEGRADED', 'El último evento relevante fue un error de procesamiento.', used);
   }
   if (signals.inboundAnomaly) {
-    return result('INBOUND_ANOMALY', 'DEGRADED', 'Inbound is below the expected baseline', used);
+    return result('INBOUND_ANOMALY', 'DEGRADED', 'Los mensajes entrantes están por debajo de lo esperado.', used);
   }
-  return result('HEALTHY', 'HEALTHY', 'Signals are within expected bounds', used);
+  return result('HEALTHY', 'HEALTHY', 'Las señales están dentro de lo esperado.', used);
 }
 
 export function evaluateAlertConditions(input) {
@@ -295,35 +295,35 @@ export function evaluateAlertConditions(input) {
     });
   };
   if (input.databaseOk === false) {
-    push('DB_UNAVAILABLE', 'CRITICAL', 'database', 'Database is not reachable');
+    push('DB_UNAVAILABLE', 'CRITICAL', 'database', 'No se puede conectar a la base de datos.');
   }
   if (input.accountStatus && !accountActive(input.accountStatus)) {
-    push('ACCOUNT_NOT_ACTIVE', 'CRITICAL', 'twilio', 'Twilio account is not active');
+    push('ACCOUNT_NOT_ACTIVE', 'CRITICAL', 'twilio', 'La cuenta de Twilio no está activa.');
   }
   if (input.balanceSeverity === 'EMERGENCY') {
-    push('BALANCE_EMERGENCY', 'CRITICAL', 'twilio', 'Twilio balance is below the emergency threshold');
+    push('BALANCE_EMERGENCY', 'CRITICAL', 'twilio', 'El saldo de Twilio está por debajo del umbral de emergencia.');
   } else if (input.balanceSeverity === 'CRITICAL') {
-    push('BALANCE_CRITICAL', 'CRITICAL', 'twilio', 'Twilio balance is below the critical threshold');
+    push('BALANCE_CRITICAL', 'CRITICAL', 'twilio', 'El saldo de Twilio está por debajo del umbral crítico.');
   } else if (input.balanceSeverity === 'WARNING') {
-    push('BALANCE_WARNING', 'DEGRADED', 'twilio', 'Twilio balance is below the warning threshold');
+    push('BALANCE_WARNING', 'DEGRADED', 'twilio', 'El saldo de Twilio está por debajo del umbral de advertencia.');
   }
   if (input.senderStatus && !senderOnline(input.senderStatus)) {
-    push('SENDER_OFFLINE', 'CRITICAL', 'whatsapp_sender', 'WhatsApp sender is not ONLINE');
+    push('SENDER_OFFLINE', 'CRITICAL', 'whatsapp_sender', 'El número de WhatsApp no está en línea.');
   }
   if (input.inboundAnomaly && Number(input.outboundRecent) > 0) {
-    push('INBOUND_ANOMALY', 'CRITICAL', 'inbound', 'Possible upstream inbound routing issue');
+    push('INBOUND_ANOMALY', 'CRITICAL', 'inbound', 'Posible problema de enrutamiento de mensajes entrantes.');
   }
   if (input.inboundAnomaly && Number(input.outboundRecent) === 0) {
-    push('BOT_NO_ACTIVITY', 'DEGRADED', 'bot', 'No inbound or outbound against an expected baseline');
+    push('BOT_NO_ACTIVITY', 'DEGRADED', 'bot', 'Sin actividad entrante ni saliente respecto a lo habitual.');
   }
   if (input.reconciliationStatus === 'TWILIO_RECEIVED_NOT_IN_DB') {
-    push('RECONCILIATION_MISMATCH', 'DEGRADED', 'reconciliation', 'Twilio messages are missing from the database');
+    push('RECONCILIATION_MISMATCH', 'DEGRADED', 'reconciliation', 'Hay mensajes en Twilio que no están en la base de datos.');
   }
   if (input.failureRateHigh) {
-    push('HIGH_FAILURE_RATE', 'DEGRADED', 'outbound', 'Outbound failure rate is high');
+    push('HIGH_FAILURE_RATE', 'DEGRADED', 'outbound', 'La tasa de fallos de envío es alta.');
   }
   if (input.retentionStale) {
-    push('RETENTION_STALE', 'DEGRADED', 'jobs', 'Conversation retention has not finished inside the expected window');
+    push('RETENTION_STALE', 'DEGRADED', 'jobs', 'La limpieza de conversaciones no terminó en la ventana esperada.');
   }
   return alerts;
 }

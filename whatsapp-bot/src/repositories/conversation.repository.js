@@ -32,6 +32,9 @@ function mapRow(row) {
     lastMessageAt: row.last_message_at,
     startedAt: row.started_at,
     closedAt: row.closed_at,
+    closureOutcome: row.closure_outcome ?? null,
+    closureReasonCode: row.closure_reason_code ?? null,
+    episodeEndedAt: row.episode_ended_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -273,6 +276,9 @@ class ConversationRepository {
       assignedAgentId: 'assigned_agent_id',
       lastMessageAt: 'last_message_at',
       closedAt: 'closed_at',
+      closureOutcome: 'closure_outcome',
+      closureReasonCode: 'closure_reason_code',
+      episodeEndedAt: 'episode_ended_at',
     };
 
     for (const [key, column] of Object.entries(columnMap)) {
@@ -341,6 +347,33 @@ class ConversationRepository {
     const ready = Boolean(column && column.typeName === 'int' && !column.nullable);
     if (ready) this._statusVersionColumn = true;
     return ready;
+  }
+
+  async hasClosureOutcomeColumns() {
+    if (this._closureOutcomeColumns === true) return true;
+    const { rows } = await query(
+      `SELECT COL_LENGTH('dbo.conversations', 'closure_outcome') AS len`,
+    );
+    const ready = Number(rows[0]?.len) > 0;
+    if (ready) this._closureOutcomeColumns = true;
+    return ready;
+  }
+
+  async recordEpisodeClosure(conversationId, { closureOutcome, closureReasonCode, episodeEndedAt }, options = {}) {
+    if (!conversationId || !closureOutcome) return null;
+    if (!(await this.hasClosureOutcomeColumns())) {
+      console.warn('[ConversationRepository] episode_closure_skipped migration_018_not_applied');
+      return null;
+    }
+    return this.updateConversation(
+      conversationId,
+      {
+        closureOutcome,
+        closureReasonCode: closureReasonCode ?? null,
+        episodeEndedAt: episodeEndedAt || new Date(),
+      },
+      options,
+    );
   }
 
   async assertTakeoverSchema() {

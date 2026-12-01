@@ -8,6 +8,8 @@ const HUMAN_STATE_MAP = {
   fallback_handoff: 'Derivado por falta de comprensión',
   cancelled_by_user: 'Cancelado por el usuario',
   error: 'Error del sistema',
+  abandoned: 'Terminó sin resultado',
+  inactivity_timeout: 'Terminó sin resultado',
 };
 
 const HUMAN_REASON_MAP = {

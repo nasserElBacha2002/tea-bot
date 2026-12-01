@@ -1,4 +1,9 @@
 import { query } from '../db/index.js';
+import {
+  buildSqlClosureOutcomeCase,
+  buildSqlSuccessfulExportStatusInList,
+  isCountableEpisodeOutcome,
+} from '../utils/conversation-closure-outcome.js';
 import { ARGENTINA_PRESENTATION_TZ } from './whatsapp-daily-metrics.js';
 
 const TZ = ARGENTINA_PRESENTATION_TZ;
@@ -292,6 +297,118 @@ export async function getWebhookStatusCounts(since) {
   }));
 }
 
+const CLOSURE_OUTCOME_EXPR = buildSqlClosureOutcomeCase('final_status');
+
+export async function getConversationClosurePeriodStats(asOf, days) {
+  const tableExists = await query(
+    `SELECT OBJECT_ID(N'dbo.conversation_sheet_exports', N'U') AS object_id`,
+  );
+  if (!tableExists.rows[0]?.object_id) {
+    return {
+      available: false,
+      reason: 'TABLE_NOT_PRESENT',
+      unresolvedInPeriod: null,
+      resolvedInPeriod: null,
+      escalatedInPeriod: null,
+      errorInPeriod: null,
+      episodesInPeriod: null,
+      unresolvedShare: null,
+    };
+  }
+  const window = await resolveMetricsWindow({ asOf, days });
+  if (!window) {
+    return {
+      available: false,
+      reason: 'WINDOW_UNAVAILABLE',
+      unresolvedInPeriod: null,
+      resolvedInPeriod: null,
+      escalatedInPeriod: null,
+      errorInPeriod: null,
+      episodesInPeriod: null,
+      unresolvedShare: null,
+    };
+  }
+  const exportStatusIn = buildSqlSuccessfulExportStatusInList();
+  const { rows } = await query(
+    `WITH in_window AS (
+       SELECT
+         conversation_id,
+         final_status,
+         export_status,
+         ROW_NUMBER() OVER (
+           PARTITION BY conversation_id
+           ORDER BY COALESCE(exported_at, created_at) DESC, created_at DESC
+         ) AS rn
+       FROM dbo.conversation_sheet_exports
+       WHERE COALESCE(exported_at, created_at) >= $1
+         AND COALESCE(exported_at, created_at) < $2
+         AND export_status IN (${exportStatusIn})
+         AND final_status IS NOT NULL
+         AND LTRIM(RTRIM(final_status)) <> N''
+     ),
+     latest_episode AS (
+       SELECT final_status
+       FROM in_window
+       WHERE rn = 1
+     )
+     SELECT
+       ${CLOSURE_OUTCOME_EXPR} AS closure_outcome,
+       COUNT(*) AS total
+     FROM latest_episode
+     GROUP BY ${CLOSURE_OUTCOME_EXPR}`,
+    [window.start_utc, window.end_utc_exclusive],
+  );
+  const byOutcome = {};
+  let episodesInPeriod = 0;
+  for (const row of rows) {
+    const key = String(row.closure_outcome || '').toLowerCase();
+    const count = normalizeCount(row.total);
+    byOutcome[key] = count;
+    if (isCountableEpisodeOutcome(key)) {
+      episodesInPeriod += count;
+    }
+  }
+  const unresolvedInPeriod = byOutcome.unresolved ?? 0;
+  const unknownInPeriod = byOutcome.unknown ?? 0;
+  const unresolvedShare = episodesInPeriod > 0
+    ? Math.round((unresolvedInPeriod / episodesInPeriod) * 1000) / 10
+    : null;
+  return {
+    available: true,
+    unresolvedInPeriod,
+    resolvedInPeriod: byOutcome.resolved ?? 0,
+    escalatedInPeriod: byOutcome.escalated ?? 0,
+    errorInPeriod: byOutcome.error ?? 0,
+    unknownInPeriod,
+    episodesInPeriod,
+    unresolvedShare,
+  };
+}
+
+export async function getConversationClosureSnapshot() {
+  const column = await query(
+    `SELECT COL_LENGTH('dbo.conversations', 'closure_outcome') AS len`,
+  );
+  if (!Number(column.rows[0]?.len)) {
+    return { available: false, reason: 'MIGRATION_018_NOT_APPLIED', unresolvedRecorded: null };
+  }
+  const { rows } = await query(
+    `SELECT closure_outcome, COUNT(*) AS total
+     FROM dbo.conversations
+     WHERE closure_outcome IS NOT NULL
+     GROUP BY closure_outcome`,
+  );
+  const byOutcome = {};
+  for (const row of rows) {
+    byOutcome[String(row.closure_outcome || '').toLowerCase()] = normalizeCount(row.total);
+  }
+  return {
+    available: true,
+    byOutcome,
+    unresolvedRecorded: byOutcome.unresolved ?? 0,
+  };
+}
+
 export async function getPeriodDeliveryFailures(asOf, days) {
   const window = await resolveMetricsWindow({ asOf, days });
   if (!window) return null;
@@ -307,6 +424,8 @@ export async function getPeriodDeliveryFailures(asOf, days) {
 }
 
 export default {
+  getConversationClosurePeriodStats,
+  getConversationClosureSnapshot,
   getConversationStatusSnapshot,
   getHandoffCurrentCounts,
   getHandoffDailyCreated,
