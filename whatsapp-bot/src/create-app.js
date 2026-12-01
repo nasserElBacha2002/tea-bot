@@ -23,6 +23,10 @@ import {
  */
 export function createApp() {
   const app = express();
+  if (config.trustProxy) {
+    const hops = Number(config.trustProxyHops || 1);
+    app.set('trust proxy', Number.isInteger(hops) && hops > 0 ? hops : 1);
+  }
   const JSON_BODY_LIMIT = process.env.EXPRESS_JSON_LIMIT ?? '2mb';
   const SIMULATOR_JSON_LIMIT = process.env.SIMULATOR_JSON_LIMIT ?? '24mb';
   const INBOX_JSON_LIMIT = process.env.INBOX_JSON_LIMIT ?? SIMULATOR_JSON_LIMIT;

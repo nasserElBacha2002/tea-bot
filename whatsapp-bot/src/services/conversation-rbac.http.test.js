@@ -8,11 +8,17 @@ import { createSignedSessionToken } from './admin-auth.service.js';
 import { attachConversationLiveWebSocket } from '../realtime/conversation-live.ws.js';
 import { ROLES } from '../auth/roles.js';
 import { isManualTakeoverEnabled } from '../utils/manual-takeover-flag.js';
+import { syntheticArgon2Hash } from '../test-helpers/panel-auth-fixtures.js';
 
 const ADMIN_USER = 'din434-admin';
 const OPERATOR_USER = 'din434-operator';
-const HASH_ADMIN = 'a1'.repeat(32);
-const HASH_OPERATOR = 'b2'.repeat(32);
+let HASH_ADMIN;
+let HASH_OPERATOR;
+
+test.before(async () => {
+  HASH_ADMIN = await syntheticArgon2Hash('din434-admin-pass');
+  HASH_OPERATOR = await syntheticArgon2Hash('din434-operator-pass');
+});
 const CONVERSATION_ID = '00000000-0000-4000-8000-000000000434';
 
 function listen(server) {

@@ -10,11 +10,17 @@ import { createSignedSessionToken } from './admin-auth.service.js';
 import { resolveAgentIdFromUsername } from '../utils/agent-identity.js';
 import { exclusiveAgentIdentityConflict } from '../utils/exclusive-agent-identity.js';
 import { ROLES } from '../auth/roles.js';
+import { syntheticArgon2Hash } from '../test-helpers/panel-auth-fixtures.js';
 
 const ADMIN_USER = 'tb-return-admin';
 const OPERATOR_USER = 'tb-return-operator';
-const HASH_A = 'ab'.repeat(32);
-const HASH_B = 'cd'.repeat(32);
+let HASH_A;
+let HASH_B;
+
+test.before(async () => {
+  HASH_A = await syntheticArgon2Hash('tb-return-admin-pass');
+  HASH_B = await syntheticArgon2Hash('tb-return-operator-pass');
+});
 
 async function skipReason() {
   const isolated = isolatedTestDatabaseReason();

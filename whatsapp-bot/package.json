@@ -22,6 +22,8 @@
     "db:seed-conversations": "node scripts/seed-local-conversations.js",
     "db:seed-local": "node scripts/seed-local-conversations.js",
     "conversations:simulate-message": "node scripts/conversations-simulate-message.js",
+    "auth:migrate-password-hash": "node scripts/migrate-password-hashes-to-argon2.js",
+    "auth:verify-docker-env": "node scripts/verify-argon2-env-for-docker.js",
     "sheets:backfill-conversation-emails": "node scripts/backfill-conversation-emails-to-sheet.js",
     "classifications:reconcile": "node scripts/reconcile-conversation-classifications.js --dry-run",
     "classifications:reconcile:apply": "node scripts/reconcile-conversation-classifications.js --apply",
@@ -42,6 +44,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "argon2": "^0.43.1",
     "axios": "^1.6.7",
     "cors": "^2.8.6",
     "dotenv": "^16.4.5",

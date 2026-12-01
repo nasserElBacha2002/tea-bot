@@ -51,9 +51,9 @@ function runWorker(args) {
         MANUAL_TAKEOVER_ENABLED: 'true',
         REENTRY_POLICY: 'prompt',
         ADMIN_USERNAME: 'dist-ana',
-        ADMIN_PASSWORD_HASH: 'ab'.repeat(32),
+        ADMIN_PASSWORD_HASH: '$argon2id$v=19$m=19456,t=2,p=1$pKngi1vFK3GhE1PuC/059g$TAa1I0QyTdpUkAuc34NcKdJZ2ezoC1Za3Lr3mxkBIAI',
         CONVERSATIONS_OPERATOR_USERNAME: 'dist-luis',
-        CONVERSATIONS_OPERATOR_PASSWORD_HASH: 'cd'.repeat(32),
+        CONVERSATIONS_OPERATOR_PASSWORD_HASH: '$argon2id$v=19$m=19456,t=2,p=1$pKngi1vFK3GhE1PuC/059g$TAa1I0QyTdpUkAuc34NcKdJZ2ezoC1Za3Lr3mxkBIAI',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });

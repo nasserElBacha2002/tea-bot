@@ -81,7 +81,7 @@ En V1 Twilio se responde por TwiML sincrono en el webhook, por eso `TWILIO_*` qu
 ### Admin (panel y API de flujos)
 
 - `ADMIN_USERNAME`
-- `ADMIN_PASSWORD_HASH` (hex SHA-256 de la contraseña; no texto plano)
+- `ADMIN_PASSWORD_HASH` (Argon2id PHC; no texto plano; ver `npm run auth:migrate-password-hash`)
 - `SESSION_SECRET` (≥ 32 caracteres; firma la cookie de sesión)
 
 ### Google Sheets (export de conversaciones finalizadas)
@@ -169,10 +169,10 @@ Ejemplo transición:
 }
 ```
 
-Generar hash:
+Generar hash Argon2id a partir de la contraseña actual (entrada enmascarada, sin argv):
 
 ```bash
-node -e "console.log(require('crypto').createHash('sha256').update('Tea2026').digest('hex'))"
+npm run auth:migrate-password-hash
 ```
 
 Endpoints auth (sin `requireAuth`):
@@ -190,16 +190,10 @@ Login correcto:
 ```bash
 curl -i -X POST http://localhost:3000/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"tea-bot","password":"Tea2026"}'
+  -d '{"username":"<ADMIN_USERNAME>","password":"<tu-contraseña>"}'
 ```
 
-Login incorrecto:
-
-```bash
-curl -X POST http://localhost:3000/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"username":"tea-bot","password":"mal"}'
-```
+Login incorrecto: mismas credenciales con contraseña errónea; respuesta `401` con `INVALID_CREDENTIALS`.
 
 Listar drafts sin cookie (401):
 

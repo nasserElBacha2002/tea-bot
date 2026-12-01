@@ -35,28 +35,39 @@ function clearSessionCookieHeader() {
   return parts.join('; ');
 }
 
-export const login = (req, res) => {
+export const login = async (req, res) => {
   const { username, password } = req.body || {};
-  const authenticated = authenticateAdminUser(username, password);
+  try {
+    const authenticated = await authenticateAdminUser(username, password);
 
-  if (!authenticated) {
+    if (!authenticated) {
+      return res.status(401).json({ ok: false, error: 'INVALID_CREDENTIALS' });
+    }
+
+    const token = createSignedSessionToken(
+      authenticated.username,
+      config.sessionSecret,
+      authenticated.role,
+    );
+    res.setHeader('Set-Cookie', buildSessionCookieHeader(token, 7 * 24 * 60 * 60));
+    return res.json({
+      ok: true,
+      user: {
+        username: authenticated.username,
+        role: authenticated.role,
+        agentId: resolveAgentIdFromUsername(authenticated.username),
+      },
+    });
+  } catch (error) {
+    if (error?.code === 'PASSWORD_VERIFY_BUSY') {
+      return res.status(503).json({
+        ok: false,
+        error: 'AUTH_BUSY',
+        message: 'Demasiadas verificaciones en curso. Reintentá en unos segundos.',
+      });
+    }
     return res.status(401).json({ ok: false, error: 'INVALID_CREDENTIALS' });
   }
-
-  const token = createSignedSessionToken(
-    authenticated.username,
-    config.sessionSecret,
-    authenticated.role,
-  );
-  res.setHeader('Set-Cookie', buildSessionCookieHeader(token, 7 * 24 * 60 * 60));
-  return res.json({
-    ok: true,
-    user: {
-      username: authenticated.username,
-      role: authenticated.role,
-      agentId: resolveAgentIdFromUsername(authenticated.username),
-    },
-  });
 };
 
 export const me = (req, res) => {

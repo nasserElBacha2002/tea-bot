@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { config } from '../config.js';
+import { isValidStoredPasswordHash } from '../services/password-hash.service.js';
 
 /**
  * @param {string | null | undefined} agentId
@@ -49,7 +50,7 @@ export function resolveAgentIdFromRequest(req) {
 }
 
 function enabledAccount(username, role, passwordHash) {
-  if (!username || !/^[a-f0-9]{64}$/.test(String(passwordHash || ''))) return null;
+  if (!username || !isValidStoredPasswordHash(passwordHash)) return null;
   return {
     username,
     role,

@@ -2,7 +2,10 @@ import crypto from 'crypto';
 import { config } from '../config.js';
 import { ROLES, normalizeSessionRole } from '../auth/roles.js';
 import { resolveEnabledPanelAgent } from '../utils/agent-identity.js';
-import { verifyPasswordHash } from './admin-auth.service.js';
+import {
+  verifyPasswordHash,
+  getDummyArgon2Hash,
+} from './password-hash.service.js';
 
 function timingSafeUser(a, b) {
   const ba = Buffer.from(String(a), 'utf8');
@@ -18,33 +21,40 @@ function timingSafeUser(a, b) {
 /**
  * @param {string} username
  * @param {string} password
- * @returns {AuthenticatedAdminUser | null}
+ * @returns {Promise<AuthenticatedAdminUser | null>}
  */
-export function authenticateAdminUser(username, password) {
+export async function authenticateAdminUser(username, password) {
   if (typeof username !== 'string' || typeof password !== 'string') return null;
   const trimmed = username.trim();
 
-  if (
+  const adminMatch = Boolean(
     config.adminUsername
-    && timingSafeUser(trimmed, config.adminUsername)
-    && verifyPasswordHash(password, config.adminPasswordHash)
-  ) {
-    return { username: config.adminUsername, role: ROLES.ADMIN };
-  }
-
-  if (
+    && timingSafeUser(trimmed, config.adminUsername),
+  );
+  const operatorMatch = Boolean(
     config.conversationsOperatorUsername
     && config.conversationsOperatorPasswordHash
-    && timingSafeUser(trimmed, config.conversationsOperatorUsername)
-    && verifyPasswordHash(password, config.conversationsOperatorPasswordHash)
-  ) {
-    return {
+    && timingSafeUser(trimmed, config.conversationsOperatorUsername),
+  );
+
+  let account = null;
+  let storedHash = null;
+
+  if (adminMatch) {
+    storedHash = config.adminPasswordHash;
+    account = { username: config.adminUsername, role: ROLES.ADMIN };
+  } else if (operatorMatch) {
+    storedHash = config.conversationsOperatorPasswordHash;
+    account = {
       username: config.conversationsOperatorUsername,
       role: ROLES.CONVERSATIONS_ONLY,
     };
   }
 
-  return null;
+  const hashForVerify = storedHash || await getDummyArgon2Hash();
+  const passwordOk = await verifyPasswordHash(password, hashForVerify);
+  if (!passwordOk || !account) return null;
+  return account;
 }
 
 /**

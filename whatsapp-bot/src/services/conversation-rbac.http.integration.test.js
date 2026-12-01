@@ -10,11 +10,18 @@ import { createSignedSessionToken } from './admin-auth.service.js';
 import { resolveAgentIdFromUsername } from '../utils/agent-identity.js';
 import { exclusiveAgentIdentityConflict } from '../utils/exclusive-agent-identity.js';
 import { ROLES } from '../auth/roles.js';
+import { syntheticArgon2Hash } from '../test-helpers/panel-auth-fixtures.js';
 
 const ADMIN_USER = 'din434-http-admin';
 const OPERATOR_USER = 'din434-http-operator';
-const HASH_ADMIN = 'c3'.repeat(32);
-const HASH_OPERATOR = 'd4'.repeat(32);
+
+let HASH_ADMIN;
+let HASH_OPERATOR;
+
+test.before(async () => {
+  HASH_ADMIN = await syntheticArgon2Hash('din434-int-admin-pass');
+  HASH_OPERATOR = await syntheticArgon2Hash('din434-int-operator-pass');
+});
 
 async function skipReason() {
   const isolated = isolatedTestDatabaseReason();
