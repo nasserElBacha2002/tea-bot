@@ -5,10 +5,12 @@ import {
   mapCostEstimateToAuditDaily,
 } from './whatsapp-cost-engine.js';
 
-export async function resolveSqlCostEstimatesForMetrics(metrics) {
+export async function resolveSqlCostEstimatesForMetrics(metrics, options = {}) {
   let priorMonthProxy = { count: null, quality: 'unavailable' };
   const monthKey = metrics?.window?.startDayAr?.slice(0, 7);
-  if (monthKey && metrics?.window?.startDayAr && isConversationDbEnabled()) {
+  if (options.priorMonthProxy) {
+    priorMonthProxy = options.priorMonthProxy;
+  } else if (monthKey && metrics?.window?.startDayAr && isConversationDbEnabled()) {
     priorMonthProxy = await countWhatsappOutboundProxyMonthToDate(monthKey, metrics.window.startDayAr);
   } else if (metrics?.window?.startDayAr?.endsWith('-01')) {
     priorMonthProxy = { count: 0, quality: 'sql_service_proxy' };

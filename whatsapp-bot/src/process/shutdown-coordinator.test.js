@@ -22,6 +22,9 @@ test('stop espera sweep activo', async () => {
     },
     mediaService: { deleteStoredObjects: async () => ({ deleted: 0, failed: 0 }) },
     attachmentRepo: { listStoredKeysByConversationIds: async () => [] },
+    listPendingStorageDeletes: async () => [],
+    countPendingStorageDeletes: async () => 0,
+    ackPendingStorageDelete: async () => {},
     runtimeSession: {
       resetSessionForDeletedConversation: async () => ({ action: 'no_session' }),
     },
@@ -54,6 +57,9 @@ test('stop libera timer y marca servicio detenido', async () => {
     },
     mediaService: { deleteStoredObjects: async () => ({ deleted: 0, failed: 0 }) },
     attachmentRepo: { listStoredKeysByConversationIds: async () => [] },
+    listPendingStorageDeletes: async () => [],
+    countPendingStorageDeletes: async () => 0,
+    ackPendingStorageDelete: async () => {},
     runtimeSession: {
       resetSessionForDeletedConversation: async () => ({ action: 'no_session' }),
     },

@@ -15,16 +15,24 @@ const INSCRIPTION_TEXT =
   'Hola, buenos días, quería saber si todavía están abiertas las inscripciones para agosto o si solo hay inscripciones en marzo.';
 
 let restoreReplay = null;
+let restoreSafeRun = null;
 beforeEach(() => {
   const previous = messagePersistence.replayCommittedTurn;
   messagePersistence.replayCommittedTurn = async () => null;
   restoreReplay = () => {
     messagePersistence.replayCommittedTurn = previous;
   };
+  const previousSafeRun = messagePersistence.safeRun;
+  messagePersistence.safeRun = async (_label, fn) => fn();
+  restoreSafeRun = () => {
+    messagePersistence.safeRun = previousSafeRun;
+  };
 });
 afterEach(() => {
   restoreReplay?.();
+  restoreSafeRun?.();
   restoreReplay = null;
+  restoreSafeRun = null;
 });
 
 function buildMenuFlow() {

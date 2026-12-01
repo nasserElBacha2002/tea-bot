@@ -18,6 +18,7 @@ export const deliveryDeps = {
   conversationRepository,
   attachmentRepository,
   notifyConversationMessageUpdated,
+  isConversationDbEnabled,
 };
 
 const PROVIDER = 'twilio';
@@ -89,7 +90,7 @@ export async function syncDeliveryAfterOutboundLink(message) {
 }
 
 export async function processStatusCallback(body = {}) {
-  if (!isConversationDbEnabled()) return { applied: false, reason: 'db_disabled' };
+  if (!deliveryDeps.isConversationDbEnabled()) return { applied: false, reason: 'db_disabled' };
   const parsed = parseCallback(body);
   if (!parsed) return { applied: false, reason: 'invalid_payload' };
 

@@ -254,6 +254,92 @@ test('saturación Argon2 devuelve 503 AUTH_BUSY', async () => {
   }
 });
 
+test('TRUST_PROXY desactivado (default) ignora X-Forwarded-For en el límite de login', async () => {
+  const adminHash = await syntheticArgon2Hash(ADMIN_PASS);
+  const saved = {
+    adminUsername: config.adminUsername,
+    adminPasswordHash: config.adminPasswordHash,
+    sessionSecret: config.sessionSecret,
+    trustProxy: config.trustProxy,
+    trustProxyHops: config.trustProxyHops,
+  };
+  config.adminUsername = ADMIN_USER;
+  config.adminPasswordHash = adminHash;
+  config.sessionSecret = config.sessionSecret || 'din528-session-secret-min-32-chars-long';
+  config.trustProxy = false;
+  resetLoginRateLimitForTests();
+  configureLoginRateLimitForTests({ maxPerIp: 1, maxGlobal: 50, windowMs: 60_000 });
+  try {
+    await withServer(async (server) => {
+      const first = await request(server, {
+        method: 'POST',
+        path: '/api/auth/login',
+        body: { username: ADMIN_USER, password: 'x' },
+        headers: { 'X-Forwarded-For': '198.51.100.20' },
+      });
+      assert.equal(first.status, 401);
+      const second = await request(server, {
+        method: 'POST',
+        path: '/api/auth/login',
+        body: { username: ADMIN_USER, password: 'y' },
+        headers: { 'X-Forwarded-For': '198.51.100.21' },
+      });
+      assert.equal(second.status, 429);
+      assert.equal(second.body?.error, 'LOGIN_RATE_LIMITED');
+    });
+  } finally {
+    configureLoginRateLimitForTests(null);
+    Object.assign(config, saved);
+  }
+});
+
+test('TRUST_PROXY=1 usa X-Forwarded-For para el límite de login', async () => {
+  const adminHash = await syntheticArgon2Hash(ADMIN_PASS);
+  const saved = {
+    adminUsername: config.adminUsername,
+    adminPasswordHash: config.adminPasswordHash,
+    sessionSecret: config.sessionSecret,
+    trustProxy: config.trustProxy,
+    trustProxyHops: config.trustProxyHops,
+  };
+  config.adminUsername = ADMIN_USER;
+  config.adminPasswordHash = adminHash;
+  config.sessionSecret = config.sessionSecret || 'din528-session-secret-min-32-chars-long';
+  config.trustProxy = true;
+  config.trustProxyHops = 1;
+  resetLoginRateLimitForTests();
+  configureLoginRateLimitForTests({ maxPerIp: 1, maxGlobal: 50, windowMs: 60_000 });
+  try {
+    await withServer(async (server) => {
+      const first = await request(server, {
+        method: 'POST',
+        path: '/api/auth/login',
+        body: { username: ADMIN_USER, password: 'x' },
+        headers: { 'X-Forwarded-For': '198.51.100.30' },
+      });
+      assert.equal(first.status, 401);
+      const otherIp = await request(server, {
+        method: 'POST',
+        path: '/api/auth/login',
+        body: { username: ADMIN_USER, password: 'y' },
+        headers: { 'X-Forwarded-For': '198.51.100.31' },
+      });
+      assert.equal(otherIp.status, 401);
+      const sameSpoof = await request(server, {
+        method: 'POST',
+        path: '/api/auth/login',
+        body: { username: ADMIN_USER, password: 'z' },
+        headers: { 'X-Forwarded-For': '198.51.100.30' },
+      });
+      assert.equal(sameSpoof.status, 429);
+      assert.equal(sameSpoof.body?.error, 'LOGIN_RATE_LIMITED');
+    });
+  } finally {
+    configureLoginRateLimitForTests(null);
+    Object.assign(config, saved);
+  }
+});
+
 test('login no filtra contraseña en respuesta de error', async () => {
   const adminHash = await syntheticArgon2Hash('secret-synth');
   const saved = {

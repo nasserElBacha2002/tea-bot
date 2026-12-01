@@ -16,16 +16,16 @@ function normalizeMs(value) {
 const WINDOW_BOUNDS_SQL = `
 WITH bounds AS (
   SELECT
-    CAST(($1 AT TIME ZONE 'UTC') AT TIME ZONE N'${TZ}' AS date) AS end_day_ar
+    CAST(($1 AT TIME ZONE 'UTC') AT TIME ZONE $3 AS date) AS end_day_ar
 ),
 span AS (
   SELECT
     DATEADD(day, -($2 - 1), b.end_day_ar) AS start_day_ar,
     b.end_day_ar AS end_day_ar,
     CAST(DATEADD(day, -($2 - 1), b.end_day_ar) AS datetime2)
-      AT TIME ZONE N'${TZ}' AT TIME ZONE 'UTC' AS start_utc,
+      AT TIME ZONE $3 AT TIME ZONE 'UTC' AS start_utc,
     DATEADD(day, 1, CAST(b.end_day_ar AS datetime2))
-      AT TIME ZONE N'${TZ}' AT TIME ZONE 'UTC' AS end_utc_exclusive
+      AT TIME ZONE $3 AT TIME ZONE 'UTC' AS end_utc_exclusive
   FROM bounds b
 )
 SELECT
@@ -38,20 +38,20 @@ FROM span s;
 
 const NEW_CONVERSATIONS_DAILY_SQL = `
 WITH bounds AS (
-  SELECT CAST(($1 AT TIME ZONE 'UTC') AT TIME ZONE N'${TZ}' AS date) AS end_day_ar
+  SELECT CAST(($1 AT TIME ZONE 'UTC') AT TIME ZONE $3 AS date) AS end_day_ar
 ),
 span AS (
   SELECT
     DATEADD(day, -($2 - 1), b.end_day_ar) AS start_day_ar,
     CAST(DATEADD(day, -($2 - 1), b.end_day_ar) AS datetime2)
-      AT TIME ZONE N'${TZ}' AT TIME ZONE 'UTC' AS start_utc,
+      AT TIME ZONE $3 AT TIME ZONE 'UTC' AS start_utc,
     DATEADD(day, 1, CAST(b.end_day_ar AS datetime2))
-      AT TIME ZONE N'${TZ}' AT TIME ZONE 'UTC' AS end_utc_exclusive
+      AT TIME ZONE $3 AT TIME ZONE 'UTC' AS end_utc_exclusive
   FROM bounds b
 )
 SELECT
   CONVERT(varchar(10),
-    CAST((c.started_at AT TIME ZONE 'UTC') AT TIME ZONE N'${TZ}' AS date),
+    CAST((c.started_at AT TIME ZONE 'UTC') AT TIME ZONE $3 AS date),
     23
   ) AS day_ar,
   COUNT(*) AS new_conversations
@@ -59,20 +59,20 @@ FROM dbo.conversations c
 CROSS JOIN span s
 WHERE c.started_at >= s.start_utc
   AND c.started_at < s.end_utc_exclusive
-GROUP BY CAST((c.started_at AT TIME ZONE 'UTC') AT TIME ZONE N'${TZ}' AS date)
+GROUP BY CAST((c.started_at AT TIME ZONE 'UTC') AT TIME ZONE $3 AS date)
 ORDER BY day_ar;
 `;
 
 const PERIOD_MESSAGE_TOTALS_SQL = `
 WITH bounds AS (
-  SELECT CAST(($1 AT TIME ZONE 'UTC') AT TIME ZONE N'${TZ}' AS date) AS end_day_ar
+  SELECT CAST(($1 AT TIME ZONE 'UTC') AT TIME ZONE $3 AS date) AS end_day_ar
 ),
 span AS (
   SELECT
     CAST(DATEADD(day, -($2 - 1), b.end_day_ar) AS datetime2)
-      AT TIME ZONE N'${TZ}' AT TIME ZONE 'UTC' AS start_utc,
+      AT TIME ZONE $3 AT TIME ZONE 'UTC' AS start_utc,
     DATEADD(day, 1, CAST(b.end_day_ar AS datetime2))
-      AT TIME ZONE N'${TZ}' AT TIME ZONE 'UTC' AS end_utc_exclusive
+      AT TIME ZONE $3 AT TIME ZONE 'UTC' AS end_utc_exclusive
   FROM bounds b
 )
 SELECT
@@ -88,7 +88,7 @@ WHERE m.created_at >= s.start_utc
 `;
 
 export async function resolveMetricsWindow({ asOf, days }) {
-  const { rows } = await query(WINDOW_BOUNDS_SQL, [asOf, days]);
+  const { rows } = await query(WINDOW_BOUNDS_SQL, [asOf, days, TZ]);
   return rows[0] || null;
 }
 
@@ -118,7 +118,7 @@ export async function getConversationStatusSnapshot() {
 }
 
 export async function getNewConversationsDaily(asOf, days) {
-  const { rows } = await query(NEW_CONVERSATIONS_DAILY_SQL, [asOf, days]);
+  const { rows } = await query(NEW_CONVERSATIONS_DAILY_SQL, [asOf, days, TZ]);
   return rows.map((row) => ({
     dayAr: row.day_ar,
     newConversations: normalizeCount(row.new_conversations),
@@ -126,7 +126,7 @@ export async function getNewConversationsDaily(asOf, days) {
 }
 
 export async function getPeriodMessageTotals(asOf, days) {
-  const { rows } = await query(PERIOD_MESSAGE_TOTALS_SQL, [asOf, days]);
+  const { rows } = await query(PERIOD_MESSAGE_TOTALS_SQL, [asOf, days, TZ]);
   const row = rows[0] || {};
   const outboundBot = normalizeCount(row.outbound_bot);
   const outboundAgent = normalizeCount(row.outbound_agent);
@@ -204,19 +204,19 @@ export async function getHandoffPeriodStats(asOf, days) {
 export async function getHandoffDailyCreated(asOf, days) {
   const { rows } = await query(
     `WITH bounds AS (
-       SELECT CAST(($1 AT TIME ZONE 'UTC') AT TIME ZONE N'${TZ}' AS date) AS end_day_ar
+       SELECT CAST(($1 AT TIME ZONE 'UTC') AT TIME ZONE $3 AS date) AS end_day_ar
      ),
      span AS (
        SELECT
          CAST(DATEADD(day, -($2 - 1), b.end_day_ar) AS datetime2)
-           AT TIME ZONE N'${TZ}' AT TIME ZONE 'UTC' AS start_utc,
+           AT TIME ZONE $3 AT TIME ZONE 'UTC' AS start_utc,
          DATEADD(day, 1, CAST(b.end_day_ar AS datetime2))
-           AT TIME ZONE N'${TZ}' AT TIME ZONE 'UTC' AS end_utc_exclusive
+           AT TIME ZONE $3 AT TIME ZONE 'UTC' AS end_utc_exclusive
        FROM bounds b
      )
      SELECT
        CONVERT(varchar(10),
-         CAST((h.requested_at AT TIME ZONE 'UTC') AT TIME ZONE N'${TZ}' AS date),
+         CAST((h.requested_at AT TIME ZONE 'UTC') AT TIME ZONE $3 AS date),
          23
        ) AS day_ar,
        COUNT(*) AS created
@@ -224,9 +224,9 @@ export async function getHandoffDailyCreated(asOf, days) {
      CROSS JOIN span s
      WHERE h.requested_at >= s.start_utc
        AND h.requested_at < s.end_utc_exclusive
-     GROUP BY CAST((h.requested_at AT TIME ZONE 'UTC') AT TIME ZONE N'${TZ}' AS date)
+     GROUP BY CAST((h.requested_at AT TIME ZONE 'UTC') AT TIME ZONE $3 AS date)
      ORDER BY day_ar`,
-    [asOf, days],
+    [asOf, days, TZ],
   );
   return rows.map((row) => ({ dayAr: row.day_ar, created: normalizeCount(row.created) }));
 }

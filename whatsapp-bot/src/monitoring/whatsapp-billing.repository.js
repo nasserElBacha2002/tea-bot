@@ -18,10 +18,10 @@ export async function countWhatsappOutboundProxyMonthToDate(monthYm, beforeDayAr
        AND m.direction = N'outbound'
        AND m.sender_type IN (N'bot', N'agent')
        AND m.created_at >=
-         CAST(CAST($1 AS datetime2) AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AT TIME ZONE 'UTC' AS datetime2)
+         CAST(CAST($1 AS datetime2) AT TIME ZONE $3 AT TIME ZONE 'UTC' AS datetime2)
        AND m.created_at <
-         CAST(CAST($2 AS datetime2) AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AT TIME ZONE 'UTC' AS datetime2)`,
-    [monthStart, beforeDayArExclusive],
+         CAST(CAST($2 AS datetime2) AT TIME ZONE $3 AT TIME ZONE 'UTC' AS datetime2)`,
+    [monthStart, beforeDayArExclusive, ARGENTINA_PRESENTATION_TZ],
   );
   return {
     count: Number(rows[0]?.total || 0),

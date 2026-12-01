@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import {
+  ARGENTINA_PRESENTATION_TZ,
   clampMetricsDays,
   isSyntheticTwilioOutboundProviderMessageId,
   mapDailyMessageRow,
@@ -64,4 +67,12 @@ test('mapMetricsWindowRow expone ventana AR y UTC', () => {
 test('templates queda como limitación explícita', () => {
   assert.equal(TEMPLATE_METRIC_LIMITATION.available, false);
   assert.match(TEMPLATE_METRIC_LIMITATION.reason, /TEMPLATE/);
+});
+
+test('SQL de métricas usa bind $3 para la zona AR, sin interpolar el literal', () => {
+  const src = readFileSync(fileURLToPath(new URL('./whatsapp-daily-metrics.js', import.meta.url)), 'utf8');
+  assert.equal(ARGENTINA_PRESENTATION_TZ, 'Argentina Standard Time');
+  assert.equal(src.includes("N'${ARGENTINA_PRESENTATION_TZ}'"), false);
+  assert.match(src, /AT TIME ZONE \$3/);
+  assert.match(src, /withArgentinaTz\(\[asOf, days\]\)/);
 });

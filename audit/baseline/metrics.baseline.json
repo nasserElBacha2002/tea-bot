@@ -22,7 +22,7 @@
     "frontend.tsc.errors": 0,
     "backend.checkjs.errors": 296,
     "backend.syntax.errors": 0,
-    "backend.unit_tests.failed": 1,
+    "backend.unit_tests.failed": 0,
     "backend.coverage.lines_pct": 54.33,
     "functions.cyclomatic_high": 60,
     "functions.long": 94,
@@ -30,7 +30,7 @@
     "functions.depth_high": 6,
     "functions.statements_high": 16,
     "dead_exports.count": 188,
-    "backend.unit_tests.fail_count": 29
+    "backend.unit_tests.fail_count": 0
   },
   "maps": {
     "complexity.cyclomatic": {

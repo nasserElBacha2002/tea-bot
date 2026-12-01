@@ -12,19 +12,23 @@ const MIN_DAYS = 1;
 const MAX_DAYS = 90;
 const DEFAULT_DAYS = 30;
 
+function withArgentinaTz(params) {
+  return [...params, ARGENTINA_PRESENTATION_TZ];
+}
+
 const WINDOW_SQL = `
 WITH bounds AS (
   SELECT
-    CAST(($1 AT TIME ZONE 'UTC') AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AS date) AS end_day_ar
+    CAST(($1 AT TIME ZONE 'UTC') AT TIME ZONE $3 AS date) AS end_day_ar
 ),
 span AS (
   SELECT
     DATEADD(day, -($2 - 1), b.end_day_ar) AS start_day_ar,
     b.end_day_ar AS end_day_ar,
     CAST(DATEADD(day, -($2 - 1), b.end_day_ar) AS datetime2)
-      AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AT TIME ZONE 'UTC' AS start_utc,
+      AT TIME ZONE $3 AT TIME ZONE 'UTC' AS start_utc,
     DATEADD(day, 1, CAST(b.end_day_ar AS datetime2))
-      AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AT TIME ZONE 'UTC' AS end_utc_exclusive
+      AT TIME ZONE $3 AT TIME ZONE 'UTC' AS end_utc_exclusive
   FROM bounds b
 )
 SELECT
@@ -38,16 +42,16 @@ FROM span s;
 const DAILY_MESSAGES_SQL = `
 WITH bounds AS (
   SELECT
-    CAST(($1 AT TIME ZONE 'UTC') AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AS date) AS end_day_ar
+    CAST(($1 AT TIME ZONE 'UTC') AT TIME ZONE $3 AS date) AS end_day_ar
 ),
 span AS (
   SELECT
     DATEADD(day, -($2 - 1), b.end_day_ar) AS start_day_ar,
     b.end_day_ar AS end_day_ar,
     CAST(DATEADD(day, -($2 - 1), b.end_day_ar) AS datetime2)
-      AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AT TIME ZONE 'UTC' AS start_utc,
+      AT TIME ZONE $3 AT TIME ZONE 'UTC' AS start_utc,
     DATEADD(day, 1, CAST(b.end_day_ar AS datetime2))
-      AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AT TIME ZONE 'UTC' AS end_utc_exclusive
+      AT TIME ZONE $3 AT TIME ZONE 'UTC' AS end_utc_exclusive
   FROM bounds b
 ),
 scoped AS (
@@ -55,7 +59,7 @@ scoped AS (
     m.conversation_id,
     m.direction,
     m.sender_type,
-    CAST((m.created_at AT TIME ZONE 'UTC') AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AS date) AS day_ar
+    CAST((m.created_at AT TIME ZONE 'UTC') AT TIME ZONE $3 AS date) AS day_ar
   FROM dbo.conversation_messages m
   INNER JOIN dbo.conversations c ON c.id = m.conversation_id
   CROSS JOIN span s
@@ -81,9 +85,9 @@ const RANGE_WINDOW_SQL = `
 SELECT
   CONVERT(varchar(10), CAST($1 AS date), 23) AS start_day_ar,
   CONVERT(varchar(10), CAST($2 AS date), 23) AS end_day_ar,
-  CAST(CAST($1 AS datetime2) AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AT TIME ZONE 'UTC' AS datetime2) AS start_utc,
+  CAST(CAST($1 AS datetime2) AT TIME ZONE $3 AT TIME ZONE 'UTC' AS datetime2) AS start_utc,
   DATEADD(day, 1, CAST($2 AS datetime2))
-    AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AT TIME ZONE 'UTC' AS end_utc_exclusive;
+    AT TIME ZONE $3 AT TIME ZONE 'UTC' AS end_utc_exclusive;
 `;
 
 const DAILY_MESSAGES_RANGE_SQL = `
@@ -91,16 +95,16 @@ WITH span AS (
   SELECT
     CAST($1 AS date) AS start_day_ar,
     CAST($2 AS date) AS end_day_ar,
-    CAST(CAST($1 AS datetime2) AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AT TIME ZONE 'UTC' AS datetime2) AS start_utc,
+    CAST(CAST($1 AS datetime2) AT TIME ZONE $3 AT TIME ZONE 'UTC' AS datetime2) AS start_utc,
     DATEADD(day, 1, CAST($2 AS datetime2))
-      AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AT TIME ZONE 'UTC' AS end_utc_exclusive
+      AT TIME ZONE $3 AT TIME ZONE 'UTC' AS end_utc_exclusive
 ),
 scoped AS (
   SELECT
     m.conversation_id,
     m.direction,
     m.sender_type,
-    CAST((m.created_at AT TIME ZONE 'UTC') AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AS date) AS day_ar
+    CAST((m.created_at AT TIME ZONE 'UTC') AT TIME ZONE $3 AS date) AS day_ar
   FROM dbo.conversation_messages m
   INNER JOIN dbo.conversations c ON c.id = m.conversation_id
   CROSS JOIN span s
@@ -125,21 +129,21 @@ ORDER BY day_ar;
 const DELIVERY_BY_DAY_SQL = `
 WITH bounds AS (
   SELECT
-    CAST(($1 AT TIME ZONE 'UTC') AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AS date) AS end_day_ar
+    CAST(($1 AT TIME ZONE 'UTC') AT TIME ZONE $3 AS date) AS end_day_ar
 ),
 span AS (
   SELECT
     DATEADD(day, -($2 - 1), b.end_day_ar) AS start_day_ar,
     b.end_day_ar AS end_day_ar,
     CAST(DATEADD(day, -($2 - 1), b.end_day_ar) AS datetime2)
-      AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AT TIME ZONE 'UTC' AS start_utc,
+      AT TIME ZONE $3 AT TIME ZONE 'UTC' AS start_utc,
     DATEADD(day, 1, CAST(b.end_day_ar AS datetime2))
-      AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AT TIME ZONE 'UTC' AS end_utc_exclusive
+      AT TIME ZONE $3 AT TIME ZONE 'UTC' AS end_utc_exclusive
   FROM bounds b
 )
 SELECT
   CONVERT(varchar(10),
-    CAST((d.status_at AT TIME ZONE 'UTC') AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AS date),
+    CAST((d.status_at AT TIME ZONE 'UTC') AT TIME ZONE $3 AS date),
     23
   ) AS day_ar,
   d.status,
@@ -150,7 +154,7 @@ WHERE d.provider = N'twilio'
   AND d.status_at >= s.start_utc
   AND d.status_at < s.end_utc_exclusive
 GROUP BY
-  CAST((d.status_at AT TIME ZONE 'UTC') AT TIME ZONE N'${ARGENTINA_PRESENTATION_TZ}' AS date),
+  CAST((d.status_at AT TIME ZONE 'UTC') AT TIME ZONE $3 AS date),
   d.status
 ORDER BY day_ar, d.status;
 `;
@@ -228,8 +232,8 @@ export async function getDailyWhatsAppMetricsForDayRange({ startDayAr, endDayAr,
     throw new Error('startDayAr and endDayAr are required');
   }
   const [windowResult, dailyResult] = await Promise.all([
-    query(RANGE_WINDOW_SQL, [startDayAr, endDayAr]),
-    query(DAILY_MESSAGES_RANGE_SQL, [startDayAr, endDayAr]),
+    query(RANGE_WINDOW_SQL, withArgentinaTz([startDayAr, endDayAr])),
+    query(DAILY_MESSAGES_RANGE_SQL, withArgentinaTz([startDayAr, endDayAr])),
   ]);
   return {
     window: mapMetricsWindowRow(windowResult.rows[0]),
@@ -253,7 +257,7 @@ export async function getDailyWhatsAppMetrics(options = {}) {
   const days = clampMetricsDays(options.days);
   const asOf = options.asOf instanceof Date ? options.asOf : new Date();
 
-  const params = [asOf, days];
+  const params = withArgentinaTz([asOf, days]);
   const [windowResult, dailyResult, deliveryResult] = await Promise.all([
     query(WINDOW_SQL, params),
     query(DAILY_MESSAGES_SQL, params),

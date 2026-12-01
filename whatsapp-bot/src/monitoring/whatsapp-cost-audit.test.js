@@ -40,6 +40,7 @@ test('cost audit combina usage confirmado sin doble conteo ni meta inferido desd
       }
       return { status: 200, data: { status: 'active', senders: [] } };
     },
+    sqlPriorMonthProxy: { count: 0, quality: 'sql_service_proxy' },
     metricsOverride: {
       window: {
         startDayAr: '2026-10-14',

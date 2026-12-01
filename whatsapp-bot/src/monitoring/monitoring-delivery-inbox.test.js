@@ -7,11 +7,13 @@ import { deliveryDeps } from '../services/twilio-message-delivery.service.js';
 const savedDeps = {
   repository: deliveryDeps.repository,
   conversationMessageRepository: deliveryDeps.conversationMessageRepository,
+  isConversationDbEnabled: deliveryDeps.isConversationDbEnabled,
 };
 
 test('recordDeliveryStatus registra entrega aunque MONITORING_ENABLED esté apagado', async () => {
   const prevMonitoring = config.monitoringEnabled;
   config.monitoringEnabled = false;
+  deliveryDeps.isConversationDbEnabled = () => true;
 
   let called = false;
   deliveryDeps.repository = {
@@ -36,5 +38,6 @@ test('recordDeliveryStatus registra entrega aunque MONITORING_ENABLED esté apag
     config.monitoringEnabled = prevMonitoring;
     deliveryDeps.repository = savedDeps.repository;
     deliveryDeps.conversationMessageRepository = savedDeps.conversationMessageRepository;
+    deliveryDeps.isConversationDbEnabled = savedDeps.isConversationDbEnabled;
   }
 });

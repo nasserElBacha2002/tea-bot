@@ -18,7 +18,12 @@ function restoreDeps() {
   deliveryDeps.conversationRepository = originals.deps.conversationRepository;
   deliveryDeps.attachmentRepository = originals.deps.attachmentRepository;
   deliveryDeps.notifyConversationMessageUpdated = originals.deps.notifyConversationMessageUpdated;
+  deliveryDeps.isConversationDbEnabled = originals.deps.isConversationDbEnabled;
 }
+
+test.beforeEach(() => {
+  deliveryDeps.isConversationDbEnabled = () => true;
+});
 
 test('processStatusCallback aplica sent, delivered y read en orden', async () => {
   const upserts = [];
