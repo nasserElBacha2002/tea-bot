@@ -38,9 +38,11 @@ export interface FlowToGraphOptions {
   mapViewStyle?: MapViewStyle;
 }
 
+const DIRECT_EDGE = 'direct' as const;
+
 export function selectionToEdgeId(sel: GraphEdgeSelection | null, flow: Flow): string | null {
   if (!sel) return null;
-  if (sel.kind === 'direct') {
+  if (sel.kind === DIRECT_EDGE) {
     const n = flow.nodes.find(x => x.id === sel.sourceNodeId);
     if (!n?.nextNode) return null;
     return `${sel.sourceNodeId}->${n.nextNode}-direct`;
@@ -210,14 +212,18 @@ export function flowToGraph(flow: Flow, opts: FlowToGraphOptions = {}): { nodes:
   return { nodes, edges };
 }
 
+const TRANSITION_LABEL: Record<string, (t: FlowTransition) => string> = {
+  default: () => 'por defecto',
+  match: (t) => `= «${t.value}»`,
+  matchAny: (t) => `∈ [${Array.isArray(t.value) ? t.value.slice(0, 2).join(', ') : ''}…]`,
+  matchIncludes: (t) => `~ «${t.value}»`,
+};
+
 function getTransitionLabel(t: FlowTransition): string {
   if (!t.type) return '⚠ configurar';
-  if (t.type === 'default') return 'por defecto';
-  if (t.type === 'match') return `= «${t.value}»`;
-  if (t.type === 'matchAny')
-    return `∈ [${Array.isArray(t.value) ? t.value.slice(0, 2).join(', ') : ''}…]`;
-  if (t.type === 'matchIncludes') return `~ «${t.value}»`;
-  if (t.type && t.type in UI_TRANSITION_TYPE) return UI_TRANSITION_TYPE[t.type as FlowTransitionType];
+  const labeled = TRANSITION_LABEL[t.type];
+  if (labeled) return labeled(t);
+  if (t.type in UI_TRANSITION_TYPE) return UI_TRANSITION_TYPE[t.type as FlowTransitionType];
   return String(t.type ?? '');
 }
 

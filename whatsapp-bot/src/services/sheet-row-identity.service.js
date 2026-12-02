@@ -1,4 +1,4 @@
-import { CONVERSATION_ID_COLUMN_HEADER } from './conversationSheetFormatter.service.js';
+import { CONVERSATION_ID_COLUMN_HEADER } from './sheet-column-headers.js';
 
 /**
  * Resuelve fila por Conversation ID sin heurísticas de teléfono/fecha.

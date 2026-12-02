@@ -23,30 +23,27 @@ import {
 } from '../utils/inboxAttachmentPayload';
 import { formatByteSize } from '../utils/formatByteSize';
 import { createClientRequestId } from '../utils/clientRequestId';
+import {
+  applyComposerSendResult,
+  classifyPickedFiles,
+  markFilesSending,
+  mergeComposerFiles,
+  pausedAttentionNotice,
+  pickSendItems,
+  queueWithCaption,
+} from './composerOutboundQueue';
+import type {
+  ComposerFileItem,
+  ComposerSendPayload,
+  ComposerSendResult,
+} from './composerOutboundQueue';
 
-export type ComposerFileStatus = 'idle' | 'sending' | 'ok' | 'error';
-
-export interface ComposerFileItem {
-  id: string;
-  file: File;
-  clientRequestId: string;
-  status: ComposerFileStatus;
-  errorMessage?: string | null;
-  /** El caption ya viajó con este archivo en un intento anterior del lote. */
-  includedCaption?: boolean;
-  /** Indicador efímero para el lote en curso (reintentos sin repetir caption). */
-  includeBody?: boolean;
-}
-
-export interface ComposerSendPayload {
-  body: string;
-  files: ComposerFileItem[];
-  batchClientRequestId: string;
-}
-
-export interface ComposerSendResult {
-  results?: Array<{ clientRequestId: string; ok: boolean; error?: { message?: string } }>;
-}
+export type {
+  ComposerFileItem,
+  ComposerFileStatus,
+  ComposerSendPayload,
+  ComposerSendResult,
+} from './composerOutboundQueue';
 
 interface Props {
   status: ConversationStatus;
@@ -209,105 +206,44 @@ export const ConversationComposer: React.FC<Props> = ({
   };
 
   const addFiles = (picked: FileList | null) => {
-    setFileError(null);
-    if (!picked?.length) return;
-    const allowed = INBOX_ATTACHMENT_ACCEPT.split(',');
-    const next: ComposerFileItem[] = [];
-    for (const file of Array.from(picked)) {
-      const mime = file.type?.toLowerCase() || '';
-      if (!allowed.includes(mime)) {
-        setFileError('Solo se permiten imágenes JPEG/PNG o PDF.');
-        continue;
-      }
-      next.push({
-        id: `${file.name}-${file.size}-${file.lastModified}`,
-        file,
-        clientRequestId: createClientRequestId(),
-        status: 'idle',
-      });
+    const classified = classifyPickedFiles(picked);
+    if (!classified.next.length) {
+      setFileError(classified.error);
+      return;
     }
-    if (!next.length) return;
+    let mergeError: string | null = null;
     setFiles((prev) => {
-      const merged = [...prev];
-      for (const item of next) {
-        if (merged.length >= INBOX_MAX_OUTBOUND_FILES) {
-          setFileError(`Máximo ${INBOX_MAX_OUTBOUND_FILES} archivos por envío.`);
-          break;
-        }
-        if (!merged.some((row) => row.id === item.id)) merged.push(item);
-      }
-      return merged;
+      const merged = mergeComposerFiles(prev, classified.next);
+      mergeError = merged.error;
+      return merged.files;
     });
+    setFileError(mergeError ?? classified.error);
     if (inputRef.current) inputRef.current.value = '';
-  };
-
-  const pickSendItems = (retryFailedOnly: boolean) => {
-    if (retryFailedOnly) {
-      return files.filter((item) => item.status === 'error');
-    }
-    return files.filter((item) => item.status === 'idle' || item.status === 'error');
   };
 
   const handleSend = async (retryFailedOnly = false) => {
     const body = text.trim();
-    const queue = pickSendItems(retryFailedOnly);
+    const queue = pickSendItems(files, retryFailedOnly);
     if (!body && !queue.length) return;
     if (sending || sendLockRef.current) return;
     sendLockRef.current = true;
-    const captionAlreadySent = files.some((item) => item.includedCaption);
-    let captionPending = Boolean(body) && !captionAlreadySent;
-    const queueWithCaption = queue.map((item) => {
-      const includeBody = captionPending;
-      if (includeBody) captionPending = false;
-      return { ...item, includeBody };
-    });
-    setFiles((prev) => prev.map((item) => (
-      queue.some((q) => q.id === item.id) ? { ...item, status: 'sending', errorMessage: null } : item
-    )));
+    const queued = queueWithCaption(files, queue, body);
+    setFiles((prev) => markFilesSending(prev, queue));
     try {
       const response = await onSend({
         body,
-        files: queueWithCaption,
+        files: queued,
         batchClientRequestId: createClientRequestId(),
       });
-      if (response?.results?.length) {
-        const byClient = new Map(response.results.map((row) => [row.clientRequestId, row]));
-        setFiles((prev) => {
-          const next = prev.map((item) => {
-            const row = byClient.get(item.clientRequestId);
-            if (!row) return item;
-            const status: ComposerFileStatus = row.ok ? 'ok' : 'error';
-            const sentItem = queueWithCaption.find((q) => q.clientRequestId === item.clientRequestId);
-            return {
-              ...item,
-              status,
-              includedCaption: item.includedCaption || Boolean(row.ok && sentItem?.includeBody),
-              errorMessage: row.ok ? null : row.error?.message || 'No se pudo enviar',
-            };
-          });
-          return next.filter((item) => item.status !== 'ok');
-        });
-        if (response.results.every((row) => row.ok)) setText('');
-      } else {
-        setText('');
-        setFiles([]);
-      }
+      setFiles((prev) => applyComposerSendResult(prev, queued, response).files);
+      if (!response?.results?.length || response.results.every((row) => row.ok)) setText('');
     } finally {
       sendLockRef.current = false;
     }
   };
 
   const hasFailed = files.some((item) => item.status === 'error');
-  const exclusiveAttention = takeoverBlock != null && takeoverBlock !== 'disabled';
-  const pausedNotice = exclusiveAttention && (status === 'assigned' || status === 'paused')
-    ? takeoverBlock === 'shared_inbox'
-      ? assignedAgentLabel
-        ? `Atención humana. La tomó ${assignedAgentLabel}. Podés seguir respondiendo.`
-        : 'Atención humana. Otro agente la tomó. Podés seguir respondiendo.'
-      : assignedAgentLabel
-        ? `Atención humana. Atiende ${assignedAgentLabel}.`
-        : 'Atención humana. Estás atendiendo esta conversación.'
-    : null;
+  const pausedNotice = pausedAttentionNotice({ status, takeoverBlock, assignedAgentLabel });
   const showComposer = !canTakeover || status === 'assigned' || status === 'paused';
   const canSubmit = Boolean(text.trim() || files.length) && !sending;
 

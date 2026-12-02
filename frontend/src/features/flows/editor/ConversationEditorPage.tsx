@@ -5,31 +5,20 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
   CircularProgress,
   Dialog,
   Drawer,
-  IconButton,
   List,
   ListItemButton,
   ListItemText,
   Paper,
   Snackbar,
   TextField,
-  Toolbar,
   Typography,
   useMediaQuery,
   useTheme,
 } from '@mui/material';
-import {
-  ArrowBack,
-  Save,
-  Build,
-  PlayArrow,
-  CloudUpload,
-  Add,
-  Download,
-} from '@mui/icons-material';
+import { Add } from '@mui/icons-material';
 import { downloadFlowJson } from '../utils/downloadFlowJson';
 import { flowsApi } from '../api/flowsApi';
 import {
@@ -45,14 +34,7 @@ import { PublishReviewDialog } from './components/PublishReviewDialog';
 import { PublishConfirmDialog } from './components/PublishConfirmDialog';
 import { RiskyPublishDialog } from './components/RiskyPublishDialog';
 import { conversationViewModelToFlow, flowToConversationViewModel } from './model/conversationAdapters';
-import {
-  firstInvalidStepIdInDisplayOrder,
-  listValidationIssueMessages,
-} from './model/conversationValidation';
-import {
-  extractNodeIdFromBackendFlowError,
-  mapBackendFlowErrorToUserMessage,
-} from './model/mapBackendFlowError';
+import { listValidationIssueMessages } from './model/conversationValidation';
 import { useConversationEditor } from './state/useConversationEditor';
 import { StepsIndex } from './components/StepsIndex';
 import { SimulatorPanel } from './components/SimulatorPanel';
@@ -60,12 +42,10 @@ import { StepCard } from './components/StepCard';
 import { MoreToolsPanel } from './components/MoreToolsPanel';
 import { FlowMetadataDialog } from './components/FlowMetadataDialog';
 import { ImportJsonVersionDialog } from './components/ImportJsonVersionDialog';
-import {
-  runLocalValidationBeforeSave,
-  SAVE_MESSAGES,
-  type SaveFlowPhase,
-} from './model/conversationSaveFlow';
+import { type SaveFlowPhase } from './model/conversationSaveFlow';
 import { APP_SHELL_CONTENT_HEIGHT } from '../../../components/layout/appShellLayout';
+import { saveConversationDraft, validateConversationDraft } from './conversationEditorCommands';
+import { ConversationEditorToolbar } from './ConversationEditorToolbar';
 
 function statusLabel(status: string, version: string): { main: string; sub?: string } {
   if (status === 'published') return { main: 'En vivo', sub: version !== 'draft' ? version : undefined };
@@ -156,122 +136,33 @@ export const ConversationEditorPage: React.FC = () => {
   }, [flowId, queryClient, editor]);
 
   const handleSaveChanges = useCallback(async () => {
-    if (!remoteFlow || !editor.viewModel || !editor.dirty) return;
-    setSnackbar(s => ({ ...s, open: false }));
-
-    const local = runLocalValidationBeforeSave(editor.viewModel, editor.validationIssues);
-    if (!local.ok) {
-      if (local.focusStepId) scrollToStep(local.focusStepId, { focusMessage: true });
-      setSnackbar({ open: true, message: local.message, severity: 'error' });
-      return;
-    }
-
-    const payload = editor.buildSavePayload(remoteFlow);
-    let phase: SaveFlowPhase = 'validating';
-    setSavePhase(phase);
-    try {
-      const res = await validateFlow.mutateAsync(payload);
-      if (!res.valid) {
-        setSnackbar({
-          open: true,
-          message: res.error ?? SAVE_MESSAGES.serverValidationFailed,
-          severity: 'error',
-        });
-        return;
-      }
-
-      phase = 'saving';
-      setSavePhase(phase);
-      const saved = await updateFlow.mutateAsync(payload);
-      editor.hydrateFromServer(flowToConversationViewModel(saved));
-      setSnackbar({
-        open: true,
-        message: SAVE_MESSAGES.success,
-        severity: 'success',
-      });
-    } catch (e: unknown) {
-      const raw =
-        (e as { response?: { data?: { error?: string } } }).response?.data?.error ??
-        (e instanceof Error ? e.message : undefined);
-
-      if (phase === 'saving') {
-        const vm = editor.viewModel;
-        const stepTitles = vm.steps.map(s => ({ internalId: s.internalId, title: s.title }));
-        const userMsg = raw
-          ? mapBackendFlowErrorToUserMessage(raw, stepTitles)
-          : SAVE_MESSAGES.persistenceFailed;
-        const nodeId = raw ? extractNodeIdFromBackendFlowError(raw) : null;
-        if (nodeId && vm.steps.some(s => s.internalId === nodeId)) {
-          scrollToStep(nodeId, { focusMessage: true });
-        }
-        setSnackbar({ open: true, message: userMsg, severity: 'error' });
-      } else {
-        const vm = editor.viewModel;
-        const userMsg = raw
-          ? mapBackendFlowErrorToUserMessage(
-              raw,
-              vm.steps.map(s => ({ internalId: s.internalId, title: s.title }))
-            )
-          : SAVE_MESSAGES.serverValidationFailed;
-        const nodeId = raw ? extractNodeIdFromBackendFlowError(raw) : null;
-        if (nodeId && vm.steps.some(s => s.internalId === nodeId)) {
-          scrollToStep(nodeId);
-        }
-        setSnackbar({ open: true, message: userMsg, severity: 'error' });
-      }
-    } finally {
-      setSavePhase('idle');
-    }
+    if (!remoteFlow || !editor.viewModel) return;
+    await saveConversationDraft({
+      remoteFlow,
+      viewModel: editor.viewModel,
+      dirty: editor.dirty,
+      validationIssues: editor.validationIssues,
+      scrollToStep,
+      setSnackbar,
+      setSavePhase,
+      validateFlow: (payload) => validateFlow.mutateAsync(payload),
+      updateFlow: (payload) => updateFlow.mutateAsync(payload),
+      buildSavePayload: editor.buildSavePayload,
+      hydrateFromServer: editor.hydrateFromServer,
+    });
   }, [remoteFlow, editor, updateFlow, validateFlow, scrollToStep]);
 
   const handleValidate = useCallback(async () => {
     if (!remoteFlow || !editor.viewModel) return;
-    setSnackbar(s => ({ ...s, open: false }));
-
-    const vm = editor.viewModel;
-    if (editor.validationIssues.length > 0) {
-      const lines = listValidationIssueMessages(editor.validationIssues);
-      const first = firstInvalidStepIdInDisplayOrder(vm, editor.validationIssues);
-      if (first) scrollToStep(first, { focusMessage: true });
-      setSnackbar({
-        open: true,
-        message: lines.join('\n'),
-        severity: 'error',
-      });
-      return;
-    }
-
-    try {
-      const payload = editor.buildSavePayload(remoteFlow);
-      const res = await validateFlow.mutateAsync(payload);
-      if (!res.valid) {
-        const serverLines = res.errors?.map(e => e.message).filter(Boolean) ?? [];
-        setSnackbar({
-          open: true,
-          message: serverLines.length
-            ? serverLines.join('\n')
-            : res.error ?? 'Revisá el flujo antes de publicar.',
-          severity: 'error',
-        });
-        return;
-      }
-      setSnackbar({
-        open: true,
-        message: 'El borrador es válido según el servidor.',
-        severity: 'success',
-      });
-    } catch (e: unknown) {
-      const raw = e instanceof Error ? e.message : 'Error al validar';
-      const userMsg = mapBackendFlowErrorToUserMessage(
-        raw,
-        vm.steps.map(s => ({ internalId: s.internalId, title: s.title }))
-      );
-      const nodeId = extractNodeIdFromBackendFlowError(raw);
-      if (nodeId && vm.steps.some(s => s.internalId === nodeId)) {
-        scrollToStep(nodeId);
-      }
-      setSnackbar({ open: true, message: userMsg, severity: 'error' });
-    }
+    await validateConversationDraft({
+      remoteFlow,
+      viewModel: editor.viewModel,
+      validationIssues: editor.validationIssues,
+      scrollToStep,
+      setSnackbar,
+      validateFlow: (payload) => validateFlow.mutateAsync(payload),
+      buildSavePayload: editor.buildSavePayload,
+    });
   }, [remoteFlow, editor, validateFlow, scrollToStep]);
 
   const handleDownloadJson = useCallback(async () => {
@@ -371,121 +262,37 @@ export const ConversationEditorPage: React.FC = () => {
       }}
     >
       <Paper square elevation={0} sx={{ borderBottom: '1px solid', borderColor: 'divider', zIndex: 2 }}>
-        <Toolbar variant="dense" sx={{ gap: 1, flexWrap: 'wrap', minHeight: 56 }}>
-          <IconButton edge="start" onClick={() => navigate('/flows')} size="small" aria-label="Volver">
-            <ArrowBack />
-          </IconButton>
-          <Box sx={{ flex: 1, minWidth: 160 }}>
-            <Typography variant="subtitle1" fontWeight={800} noWrap>
-              {vm.flowName}
-            </Typography>
-            <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center', flexWrap: 'wrap' }}>
-              <Chip label={st.main} size="small" color={vm.status === 'published' ? 'success' : 'default'} />
-              {st.sub && <Chip label={st.sub} size="small" variant="outlined" />}
-              {(savePhase !== 'idle' || updateFlow.isPending) && (
-                <Chip
-                  label={savePhase === 'validating' ? 'Validando…' : 'Guardando…'}
-                  size="small"
-                  color="primary"
-                  variant="outlined"
-                />
-              )}
-              {!updateFlow.isPending && editor.dirty && (
-                <Chip label="Cambios sin guardar" size="small" color="warning" variant="outlined" />
-              )}
-              <Typography variant="caption" color="text.secondary" component="span" sx={{ ml: 0.5 }}>
-                Editor de conversación
-              </Typography>
-            </Box>
-          </Box>
-
-          <Button
-            size="small"
-            variant="contained"
-            color="primary"
-            startIcon={<Save />}
-            disabled={
-              !editor.dirty ||
-              isLoading ||
-              savePhase !== 'idle' ||
-              updateFlow.isPending ||
-              validateFlow.isPending
-            }
-            onClick={() => void handleSaveChanges()}
-          >
-            {savePhase === 'validating'
-              ? 'Validando…'
-              : savePhase === 'saving' || updateFlow.isPending
-                ? 'Guardando…'
-                : 'Guardar cambios'}
-          </Button>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<PlayArrow />}
-            onClick={() => (isMdUp ? setSimulatorEnabled(v => !v) : setSimulatorOpen(true))}
-            sx={{ display: { xs: 'inline-flex', md: 'none' } }}
-          >
-            Probar
-          </Button>
-          {isMdUp && (
-            <Button
-              size="small"
-              variant={simulatorEnabled ? 'contained' : 'outlined'}
-              startIcon={<PlayArrow />}
-              onClick={() => setSimulatorEnabled(v => !v)}
-            >
-              {simulatorEnabled ? 'Pausa prueba' : 'Probar conversación'}
-            </Button>
-          )}
-          <Button
-            size="small"
-            variant="contained"
-            color="secondary"
-            startIcon={<CloudUpload />}
-            disabled={
-              !publish.canOpenPublish ||
-              publish.isPublishing ||
-              savePhase !== 'idle' ||
-              updateFlow.isPending ||
-              !publishDraftVm
-            }
-            onClick={() => publish.startPublishFlow()}
-          >
-            {publish.isPublishing ? 'Publicando…' : 'Poner en vivo'}
-          </Button>
-          {isMdUp && (
-            <>
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<Download />}
-                onClick={() => void handleDownloadJson()}
-                disabled={downloadingJson}
-              >
-                Descargar JSON
-              </Button>
-              <Button size="small" variant="outlined" onClick={() => setImportJsonOpen(true)}>
-                Importar JSON
-              </Button>
-            </>
-          )}
-          <Button
-            size="small"
-            variant={moreToolsOpen ? 'contained' : 'outlined'}
-            color="inherit"
-            startIcon={<Build />}
-            onClick={() => setMoreToolsOpen(o => !o)}
-            sx={{ ml: { md: 0 }, order: { xs: 10, md: 0 } }}
-          >
-            Más herramientas
-          </Button>
-          {!isMdUp && (
-            <Button size="small" variant="outlined" onClick={() => setIndexDrawerOpen(true)}>
-              Índice
-            </Button>
-          )}
-        </Toolbar>
+        <ConversationEditorToolbar
+          model={{
+            flowName: vm.flowName,
+            status: vm.status,
+            statusMain: st.main,
+            statusSub: st.sub,
+            dirty: editor.dirty,
+            savePhase,
+            updatePending: updateFlow.isPending,
+            validatePending: validateFlow.isPending,
+            isLoading,
+            isMdUp,
+            simulatorEnabled,
+            downloadingJson,
+            moreToolsOpen,
+            canPublish: publish.canOpenPublish,
+            isPublishing: publish.isPublishing,
+            publishReady: Boolean(publishDraftVm),
+          }}
+          actions={{
+            onBack: () => navigate('/flows'),
+            onSave: () => void handleSaveChanges(),
+            onToggleSimulator: () => setSimulatorEnabled((value) => !value),
+            onOpenSimulator: () => setSimulatorOpen(true),
+            onPublish: () => publish.startPublishFlow(),
+            onDownload: () => void handleDownloadJson(),
+            onImport: () => setImportJsonOpen(true),
+            onToggleTools: () => setMoreToolsOpen((open) => !open),
+            onOpenIndex: () => setIndexDrawerOpen(true),
+          }}
+        />
 
       </Paper>
 

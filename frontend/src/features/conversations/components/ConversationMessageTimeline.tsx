@@ -1,17 +1,11 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { Box, Paper, Typography, Stack, CircularProgress, Alert, Button } from '@mui/material';
+import { Box, Typography, Stack, CircularProgress, Alert, Button } from '@mui/material';
 import type { ConversationMessage } from '../types/conversation.types';
-import { highlightTermInPlainText } from '../utils/searchHighlight';
-import { messageEventLabel, senderTypeLabel } from '../utils/conversationUiLabels';
 import {
-  messageDisplayBody,
-  messageHasVisibleBody,
-  messageIsAttachmentOnly,
   resolveMessageBubbleRole,
   type MessageBubbleRole,
 } from '../utils/conversationMessageDisplay';
-import { MessageInboundAttachments } from './MessageInboundAttachments';
-import { MessageOutboundDelivery } from './MessageOutboundDelivery';
+import { TimelineMessageGroup } from './TimelineMessageGroup';
 import {
   findFirstUnreadMessage,
   getReadThroughAt,
@@ -45,19 +39,6 @@ interface Props {
 interface MessageGroup {
   role: MessageBubbleRole;
   messages: ConversationMessage[];
-}
-
-function formatTime(iso: string): string {
-  try {
-    return new Date(iso).toLocaleString('es-AR', {
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return '';
-  }
 }
 
 function sortMessagesChronologically(messages: ConversationMessage[]): ConversationMessage[] {
@@ -363,87 +344,18 @@ export const ConversationMessageTimeline: React.FC<Props> = ({
 
         {!loading && !error && sorted.length > 0 && (
           <Stack spacing={conversationUiDensity.messageGapGroup}>
-            {groups.map((group) => {
-              const isUser = group.role === 'user';
-              const isSystem = group.role === 'system';
-              const isAgent = group.role === 'agent';
-              const align = isSystem ? 'center' : isUser ? 'flex-start' : 'flex-end';
-              const firstMsg = group.messages[0];
-
-              return (
-                <Stack
-                  key={firstMsg.id}
-                  spacing={conversationUiDensity.messageGapSameSender}
-                  sx={{ width: '100%' }}
-                >
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{
-                      px: 0.5,
-                      textAlign: isSystem ? 'center' : isUser ? 'left' : 'right',
-                      fontSize: '0.75rem',
-                    }}
-                  >
-                    {messageEventLabel(firstMsg.metadata) ?? senderTypeLabel(firstMsg.senderType)} · {formatTime(firstMsg.createdAt)}
-                  </Typography>
-                  {group.messages.map((msg, index) => {
-                    const isLastInGroup = index === group.messages.length - 1;
-                    const isFocus = highlightedMessageId === msg.id;
-                    const attachmentOnly = messageIsAttachmentOnly(msg);
-                    const neutralAttachmentBubble =
-                      attachmentOnly && !isUser && !isSystem;
-                    return (
-                      <Box
-                        key={msg.id}
-                        ref={(el: HTMLDivElement | null) => {
-                          messageRefs.current[msg.id] = el;
-                        }}
-                        sx={{ display: 'flex', justifyContent: align }}
-                      >
-                        <Paper
-                          elevation={0}
-                          sx={{
-                            outline: isFocus ? '2px solid' : undefined,
-                            outlineColor: isFocus ? 'warning.main' : undefined,
-                            px: neutralAttachmentBubble ? 0.75 : conversationUiDensity.bubblePaddingX,
-                            py: neutralAttachmentBubble ? 0.5 : conversationUiDensity.bubblePaddingY,
-                            maxWidth: neutralAttachmentBubble ? 'min(78%, 360px)' : '78%',
-                            width: 'fit-content',
-                            bgcolor: isSystem
-                              ? 'grey.200'
-                              : neutralAttachmentBubble || isUser
-                                ? 'background.paper'
-                                : isAgent
-                                  ? 'success.light'
-                                  : 'primary.light',
-                            color:
-                              neutralAttachmentBubble || isUser || isSystem
-                                ? 'text.primary'
-                                : 'primary.contrastText',
-                            border: neutralAttachmentBubble ? 'none' : '1px solid',
-                            borderColor: 'divider',
-                            boxShadow: neutralAttachmentBubble ? 1 : 0,
-                            borderBottomLeftRadius: isUser && !isLastInGroup ? 6 : undefined,
-                            borderBottomRightRadius: !isUser && !isSystem && !isLastInGroup ? 6 : undefined,
-                          }}
-                        >
-                          {messageHasVisibleBody(msg) && (
-                            <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', fontSize: '0.875rem', lineHeight: 1.45 }}>
-                              {intraSearchTerm.trim().length >= 2
-                                ? highlightTermInPlainText(messageDisplayBody(msg), intraSearchTerm)
-                                : messageDisplayBody(msg)}
-                            </Typography>
-                          )}
-                          <MessageInboundAttachments message={msg} />
-                          {!isUser && !isSystem && <MessageOutboundDelivery message={msg} />}
-                        </Paper>
-                      </Box>
-                    );
-                  })}
-                </Stack>
-              );
-            })}
+            {groups.map((group) => (
+              <TimelineMessageGroup
+                key={group.messages[0].id}
+                role={group.role}
+                messages={group.messages}
+                highlightedMessageId={highlightedMessageId}
+                intraSearchTerm={intraSearchTerm}
+                assignRef={(id, el) => {
+                  messageRefs.current[id] = el;
+                }}
+              />
+            ))}
             {scrollFooter}
             <div ref={bottomRef} />
           </Stack>

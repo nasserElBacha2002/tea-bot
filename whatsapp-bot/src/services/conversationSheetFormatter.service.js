@@ -1,5 +1,8 @@
 import { formatDetalleForExport } from './conversationClassification/classificationResolver.service.js';
+import { CONVERSATION_ID_COLUMN_HEADER } from './sheet-column-headers.js';
 import { resolveSheetRowByConversationId } from './sheet-row-identity.service.js';
+
+export { CONVERSATION_ID_COLUMN_HEADER };
 
 const HUMAN_STATE_MAP = {
   completed: 'Conversación finalizada',
@@ -47,7 +50,6 @@ const KNOWN_NODE_LABELS = {
 
 /** Orden fijo de columnas en la pestaña principal de Google Sheets. */
 export const EMAIL_COLUMN_HEADER = 'Email';
-export const CONVERSATION_ID_COLUMN_HEADER = 'Conversation ID';
 
 const BASE_HUMAN_COLUMNS = [
   'Fecha de inicio',

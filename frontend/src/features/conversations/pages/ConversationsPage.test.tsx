@@ -49,6 +49,14 @@ vi.mock('../context/conversationLiveContext', () => ({
   }),
 }));
 
+vi.mock('../hooks/useConversationAttentionTransitions', () => ({
+  useConversationAttentionTransitions: () => ({
+    data: { items: [] },
+    isLoading: false,
+    error: null,
+  }),
+}));
+
 vi.mock('../hooks/useConversationLiveHandlers', () => ({
   useConversationLiveHandlers: vi.fn(),
 }));
