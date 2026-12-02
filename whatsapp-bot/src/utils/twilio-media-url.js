@@ -1,3 +1,5 @@
+import { createHttpAppError } from './http-app-error.js';
+
 const ALLOWED_HOSTS = new Set([
   'api.twilio.com',
   'media.twiliocdn.com',
@@ -73,9 +75,11 @@ export async function fetchTwilioMediaWithRedirects(startUrl, options) {
         continue;
       }
       if (!response.ok) {
-        const err = new Error(`download_http_${response.status}`);
-        err.httpStatus = response.status;
-        throw err;
+        throw createHttpAppError(
+          `DOWNLOAD_HTTP_${response.status}`,
+          `download_http_${response.status}`,
+          response.status,
+        );
       }
       const declared = Number(response.headers.get('content-length'));
       if (Number.isFinite(declared) && declared > options.maxBytes) {

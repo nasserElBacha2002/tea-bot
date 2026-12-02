@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { config, planTwilioPublicUrl } from '../config.js';
+import { createHttpAppError } from './http-app-error.js';
 import { extensionForInboundMime, sanitizeAttachmentDisplayName } from './inbound-media-policy.js';
 
 const DEFAULT_TTL_MS = 15 * 60 * 1000;
@@ -7,9 +8,7 @@ const DEFAULT_TTL_MS = 15 * 60 * 1000;
 function grantSecret() {
   const secret = String(config.sessionSecret || config.twilioAuthToken || '').trim();
   if (!secret) {
-    const err = new Error('OUTBOUND_MEDIA_URL_SECRET_MISSING');
-    err.code = 'OUTBOUND_MEDIA_URL_SECRET_MISSING';
-    throw err;
+    throw createHttpAppError('OUTBOUND_MEDIA_URL_SECRET_MISSING', 'OUTBOUND_MEDIA_URL_SECRET_MISSING', 500);
   }
   return secret;
 }
@@ -78,9 +77,7 @@ export function outboundMediaUrlFilename(originalName, mimeType) {
 export function buildTwilioFetchableOutboundMediaUrl(token, meta = {}) {
   const plan = planTwilioPublicUrl();
   if (!plan.ok || !plan.origin) {
-    const err = new Error('PUBLIC_URL_UNCONFIGURED');
-    err.code = 'PUBLIC_URL_UNCONFIGURED';
-    throw err;
+    throw createHttpAppError('PUBLIC_URL_UNCONFIGURED', 'PUBLIC_URL_UNCONFIGURED', 503);
   }
   const prefix = plan.publicPrefix || '';
   const encodedToken = encodeURIComponent(token);

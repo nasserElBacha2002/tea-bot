@@ -15,6 +15,7 @@ import {
   parseAgentOutboundAttachment,
   storePreparedOutboundAttachment,
 } from './outbound-agent-media.service.js';
+import { createHttpAppError } from '../utils/http-app-error.js';
 
 const AGENT_SEND_OPERATION = 'agent_send_message';
 export const OUTBOUND_DELIVERY_STATES = {
@@ -33,15 +34,7 @@ function dispatchLeaseMs() {
   return Math.min(Math.floor(parsed), 10 * 60 * 1000);
 }
 
-function appError(code, message, httpStatus = 400, details) {
-  const err = new Error(message);
-  err.code = code;
-  err.httpStatus = httpStatus;
-  err.apiError = code;
-  err.apiMessage = message;
-  if (details) err.details = details;
-  return err;
-}
+const appError = createHttpAppError;
 
 function isUniqueViolation(error) {
   return error?.number === 2627 || error?.number === 2601;

@@ -1,3 +1,5 @@
+import { createHttpAppError } from './http-app-error.js';
+
 const MAX_CONTACT_NAME_LENGTH = 150;
 const CONTACT_NAME_PATTERN = /^[\p{L}\p{M}][\p{L}\p{M}\s'.-]*$/u;
 
@@ -19,30 +21,21 @@ export function normalizeContactName(raw) {
 export function validateContactName(raw) {
   const normalized = normalizeContactName(raw);
   if (!normalized) {
-    const err = new Error('El nombre no puede estar vacío');
-    err.code = 'INVALID_CONTACT_NAME';
-    err.httpStatus = 400;
-    err.apiError = 'INVALID_CONTACT_NAME';
-    err.apiMessage = err.message;
-    throw err;
+    throw createHttpAppError('INVALID_CONTACT_NAME', 'El nombre no puede estar vacío', 400);
   }
   if (normalized.length > MAX_CONTACT_NAME_LENGTH) {
-    const err = new Error(`El nombre no puede superar ${MAX_CONTACT_NAME_LENGTH} caracteres`);
-    err.code = 'CONTACT_NAME_TOO_LONG';
-    err.httpStatus = 400;
-    err.apiError = 'CONTACT_NAME_TOO_LONG';
-    err.apiMessage = err.message;
-    throw err;
+    throw createHttpAppError(
+      'CONTACT_NAME_TOO_LONG',
+      `El nombre no puede superar ${MAX_CONTACT_NAME_LENGTH} caracteres`,
+      400,
+    );
   }
   if (!CONTACT_NAME_PATTERN.test(normalized)) {
-    const err = new Error(
+    throw createHttpAppError(
+      'INVALID_CONTACT_NAME',
       'El nombre solo puede contener letras, espacios, acentos, apóstrofes y guiones',
+      400,
     );
-    err.code = 'INVALID_CONTACT_NAME';
-    err.httpStatus = 400;
-    err.apiError = 'INVALID_CONTACT_NAME';
-    err.apiMessage = err.message;
-    throw err;
   }
   return normalized;
 }

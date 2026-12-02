@@ -28,21 +28,14 @@ import {
   logAuxiliaryAttentionEvent,
   outcomeFromError,
 } from './conversation-attention-transition-log.js';
+import { createHttpAppError } from '../utils/http-app-error.js';
 
 export { isManualTakeoverEnabled } from '../utils/manual-takeover-flag.js';
 export const MANUAL_TAKEOVER_EVENT = 'manual_takeover';
 export const MANUAL_REASSIGN_EVENT = 'manual_reassign';
 export const TAKEOVER_BLOCK_SHARED_INBOX = 'shared_inbox';
 
-function appError(code, message, httpStatus = 400, details) {
-  const err = new Error(message);
-  err.code = code;
-  err.httpStatus = httpStatus;
-  err.apiError = code;
-  err.apiMessage = message;
-  if (details) err.details = details;
-  return err;
-}
+const appError = createHttpAppError;
 
 function assertExpectedStatusVersion(locked, expectedVersion) {
   if (expectedVersion == null || expectedVersion === '') return;

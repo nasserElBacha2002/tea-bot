@@ -4,6 +4,7 @@ import { deleteDeliveryStatusForConversationIds } from '../monitoring/monitoring
 import { enqueuePendingStorageDeletes } from './retention-pending-storage.repository.js';
 import { clampRetentionBatchSize } from '../utils/conversation-retention.js';
 import { isManualTakeoverEnabled } from '../utils/manual-takeover-flag.js';
+import { createHttpAppError } from '../utils/http-app-error.js';
 
 function canonicalAgentId(value) {
   if (value == null) return null;
@@ -297,10 +298,11 @@ class ConversationRepository {
       if (await this.hasStatusVersionColumn()) {
         fields.push('status_version = status_version + 1');
       } else if (isManualTakeoverEnabled()) {
-        const error = new Error('La migración 009 es obligatoria mientras la toma manual está activa.');
-        error.code = 'TAKEOVER_SCHEMA_REQUIRED';
-        error.httpStatus = 503;
-        throw error;
+        throw createHttpAppError(
+          'TAKEOVER_SCHEMA_REQUIRED',
+          'La migración 009 es obligatoria mientras la toma manual está activa.',
+          503,
+        );
       }
     }
 
@@ -386,19 +388,21 @@ class ConversationRepository {
   async assertTakeoverSchema() {
     const column = await this.describeStatusVersionColumn();
     if (!column || column.typeName !== 'int' || column.nullable) {
-      const error = new Error('La migración 009 no está aplicada: status_version debe ser INT NOT NULL.');
-      error.code = 'TAKEOVER_SCHEMA_REQUIRED';
-      error.httpStatus = 503;
-      throw error;
+      throw createHttpAppError(
+        'TAKEOVER_SCHEMA_REQUIRED',
+        'La migración 009 no está aplicada: status_version debe ser INT NOT NULL.',
+        503,
+      );
     }
     const { rows } = await query(
       `SELECT OBJECT_ID(N'dbo.conversation_operation_requests', N'U') AS object_id`,
     );
     if (!rows[0]?.object_id) {
-      const error = new Error('La migración 009 no está aplicada: falta conversation_operation_requests.');
-      error.code = 'TAKEOVER_SCHEMA_REQUIRED';
-      error.httpStatus = 503;
-      throw error;
+      throw createHttpAppError(
+        'TAKEOVER_SCHEMA_REQUIRED',
+        'La migración 009 no está aplicada: falta conversation_operation_requests.',
+        503,
+      );
     }
     this._statusVersionColumn = true;
   }

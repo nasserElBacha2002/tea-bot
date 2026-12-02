@@ -13,6 +13,7 @@ import {
   sanitizeAttachmentDisplayName,
 } from '../utils/inbound-media-policy.js';
 import { buildContentDispositionHeader } from '../utils/http-content-disposition.js';
+import { createHttpAppError, readApiErrorFields } from '../utils/http-app-error.js';
 
 function dispositionForOutboundMime(mimeType) {
   const normalized = normalizeInboundMimeType(mimeType);
@@ -42,9 +43,7 @@ async function openGrantedFile(token) {
   const rootDir = resolveInboundMediaRoot();
   const readable = await verifyInboundMediaObject(rootDir, grant.storageKey).catch(() => false);
   if (!readable) {
-    const err = new Error('NOT_FOUND');
-    err.code = 'NOT_FOUND';
-    throw err;
+    throw createHttpAppError('NOT_FOUND', 'NOT_FOUND', 404);
   }
   const absolutePath = absoluteStoragePath(rootDir, grant.storageKey);
   const stat = await fs.promises.stat(absolutePath);

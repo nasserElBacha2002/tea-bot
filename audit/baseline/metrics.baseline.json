@@ -20,7 +20,7 @@
     "frontend.eslint.errors": 0,
     "frontend.eslint.warnings": 0,
     "frontend.tsc.errors": 0,
-    "backend.checkjs.errors": 293,
+    "backend.checkjs.errors": 201,
     "backend.syntax.errors": 0,
     "backend.unit_tests.fail_count": 0,
     "backend.unit_tests.failed": 0,

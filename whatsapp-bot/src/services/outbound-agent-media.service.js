@@ -16,16 +16,9 @@ import {
   buildTwilioFetchableOutboundMediaUrl,
   createOutboundMediaGrant,
 } from '../utils/outbound-media-grant.js';
+import { createHttpAppError } from '../utils/http-app-error.js';
 
-function appError(code, message, httpStatus = 400, details) {
-  const err = new Error(message);
-  err.code = code;
-  err.httpStatus = httpStatus;
-  err.apiError = code;
-  err.apiMessage = message;
-  if (details) err.details = details;
-  return err;
-}
+const appError = createHttpAppError;
 
 function validateOutboundBuffer(buffer, declaredMime) {
   if (!buffer?.length) {

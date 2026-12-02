@@ -1,14 +1,16 @@
 import flowManagementService from '../services/flow-management.service.js';
 import { sendSuccess, sendApiError, HTTP_STATUS } from '../utils/http-errors.js';
 import { FLOW_ERROR_MESSAGES } from '../utils/flow-management-errors.js';
+import { readApiErrorFields } from '../utils/http-app-error.js';
 
 function handleError(res, error) {
-  if (error.code && FLOW_ERROR_MESSAGES[error.code]) {
+  const fields = readApiErrorFields(error);
+  if (fields?.code && FLOW_ERROR_MESSAGES[fields.code]) {
     return sendApiError(res, {
-      error: error.code,
-      message: error.apiMessage || error.message,
-      status: error.httpStatus || HTTP_STATUS.BAD_REQUEST,
-      details: error.details,
+      error: fields.code,
+      message: fields.apiMessage || (error instanceof Error ? error.message : 'Error'),
+      status: fields.httpStatus || HTTP_STATUS.BAD_REQUEST,
+      details: fields.details,
     });
   }
   console.error('[FlowManagementAPI]', error.message);

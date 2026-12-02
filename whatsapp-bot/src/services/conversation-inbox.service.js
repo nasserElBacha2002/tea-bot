@@ -58,6 +58,7 @@ import {
   outcomeFromError,
 } from './conversation-attention-transition-log.js';
 import { isUuid } from '../utils/conversation-search.js';
+import { createHttpAppError } from '../utils/http-app-error.js';
 
 function requireReturnActor(actor) {
   if (!actor?.agentId || !canTakeoverConversation(actor.role)) {
@@ -199,15 +200,7 @@ function parseListFilters(query = {}) {
   return filters;
 }
 
-function appError(code, message, httpStatus = 400, details) {
-  const err = new Error(message);
-  err.code = code;
-  err.httpStatus = httpStatus;
-  err.apiError = code;
-  err.apiMessage = message;
-  if (details) err.details = details;
-  return err;
-}
+const appError = createHttpAppError;
 
 function withAttention(row, actor) {
   const access = describeTakeoverAccess(row, actor);
@@ -456,10 +449,7 @@ export class ConversationInboxService {
     );
 
     if (res.destroyed || res.writableEnded) {
-      const err = new Error('Cliente desconectado');
-      err.code = 'CLIENT_CLOSED';
-      err.httpStatus = 499;
-      throw err;
+      throw createHttpAppError('CLIENT_CLOSED', 'Cliente desconectado', 499);
     }
 
     let completed = false;

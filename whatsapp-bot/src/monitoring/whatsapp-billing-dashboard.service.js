@@ -146,7 +146,21 @@ async function resolveProviderLayer({
 }
 
 /**
- * @param {{ days?: number, asOf?: Date, fetchUsage?: boolean, persistAggregates?: boolean }} options
+ * @typedef {object} WhatsAppBillingDashboardOptions
+ * @property {number} [days]
+ * @property {Date} [asOf]
+ * @property {boolean} [fetchUsage]
+ * @property {boolean} [persistAggregates]
+ * @property {string} [period]
+ * @property {{ startDayAr?: string, endDayAr?: string }} [effectiveWindow]
+ * @property {{ startDayAr?: string, endDayAr?: string }} [windowOverride]
+ * @property {object} [metricsOverride]
+ * @property {((config: object) => Promise<object>) | undefined} [usageRequest]
+ * @property {((config: object) => Promise<object>) | undefined} [twilioRequest]
+ */
+
+/**
+ * @param {WhatsAppBillingDashboardOptions} [options]
  */
 export async function getWhatsAppBillingDashboard(options = {}) {
   const days = options.days ?? 7;

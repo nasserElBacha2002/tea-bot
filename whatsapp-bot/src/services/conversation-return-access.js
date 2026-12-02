@@ -1,32 +1,16 @@
 import { canTakeoverConversation } from '../auth/roles.js';
 import { agentsMatch } from '../utils/agent-identity.js';
 import { isManualTakeoverEnabled } from '../utils/manual-takeover-flag.js';
-
-/**
- * @typedef {Error & {
- *   code: string,
- *   httpStatus: number,
- *   apiError: string,
- *   apiMessage: string,
- *   details?: object,
- * }} ReturnAuthError
- */
+import { createHttpAppError } from '../utils/http-app-error.js';
 
 /**
  * @param {string} code
  * @param {string} message
  * @param {number} httpStatus
  * @param {object} [details]
- * @returns {ReturnAuthError}
  */
 function returnAuthError(code, message, httpStatus, details) {
-  const error = /** @type {ReturnAuthError} */ (new Error(message));
-  error.code = code;
-  error.httpStatus = httpStatus;
-  error.apiError = code;
-  error.apiMessage = message;
-  if (details) error.details = details;
-  return error;
+  return createHttpAppError(code, message, httpStatus, details);
 }
 
 /**
