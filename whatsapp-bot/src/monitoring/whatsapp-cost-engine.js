@@ -166,6 +166,17 @@ export function mapCostEstimateToAuditDaily(estimated, sourceRow) {
   };
 }
 
+function startMonthCounters(month, firstMonthKey, options) {
+  if (month === firstMonthKey) {
+    const monthServiceKnown = options.monthServiceKnown === true;
+    return {
+      monthServiceKnown,
+      freeTierUsed: monthServiceKnown ? (options.serviceMessagesBeforeWindow ?? 0) : 0,
+    };
+  }
+  return { monthServiceKnown: true, freeTierUsed: 0 };
+}
+
 export function estimateWindowCostsFromSql(dailyRows, metricsWindow, options = {}) {
   const sorted = [...(dailyRows || [])].sort((a, b) => String(a.dayAr).localeCompare(String(b.dayAr)));
   const firstMonthKey = options.firstMonthKey || String(sorted[0]?.dayAr || '').slice(0, 7);
@@ -179,13 +190,9 @@ export function estimateWindowCostsFromSql(dailyRows, metricsWindow, options = {
   for (const row of sorted) {
     const month = String(row.dayAr || '').slice(0, 7);
     if (activeMonth !== month) {
-      if (activeMonth === null && month === firstMonthKey) {
-        monthServiceKnown = options.monthServiceKnown === true;
-        freeTierUsed = monthServiceKnown ? (options.serviceMessagesBeforeWindow ?? 0) : 0;
-      } else {
-        monthServiceKnown = true;
-        freeTierUsed = 0;
-      }
+      const started = startMonthCounters(month, firstMonthKey, options);
+      monthServiceKnown = started.monthServiceKnown;
+      freeTierUsed = started.freeTierUsed;
       activeMonth = month;
       byMonth[month] = { freeTierUsedStart: freeTierUsed, monthServiceKnown };
     }

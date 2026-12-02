@@ -8,12 +8,7 @@ import { agentsMatch } from '../utils/agent-identity.js';
 import { mapConversationPublic, mapMessagePublic } from '../utils/conversation-inbox.mapper.js';
 import { notifyConversationMessageCreated } from '../realtime/conversation-live.notify.js';
 import twilioMessageDeliveryService from './twilio-message-delivery.service.js';
-import {
-  buildTwilioMediaUrlForStoredObject,
-  discardStoredOutboundAttachment,
-  parseAgentOutboundAttachment,
-  storePreparedOutboundAttachment,
-} from './outbound-agent-media.service.js';
+import { buildTwilioMediaUrlForStoredObject } from './outbound-agent-media.service.js';
 import { OUTBOUND_DELIVERY_STATES } from './agent-outbound-send/constants.js';
 import {
   AGENT_SEND_OPERATION,
@@ -32,6 +27,7 @@ import {
   twilioOutcomeFromError,
 } from './agent-outbound-send/helpers.js';
 import { deliverReservedMessage } from './agent-outbound-send/delivery.js';
+import { sendSingleItem as runSendSingleItem } from './agent-outbound-send/send-single.js';
 import {
   findReservedOutbound,
   guardUncertainOrConflict,
@@ -50,94 +46,8 @@ export {
 } from './agent-outbound-send/helpers.js';
 
 class AgentOutboundSendService {
-  async sendSingleItem(ctx, {
-    body = '',
-    attachment = null,
-    clientRequestId = null,
-    includeBody = true,
-    batchClientRequestId = null,
-  } = {}) {
-    const trimmedBody = includeBody ? String(body || '').trim() : '';
-    const preparedAttachment = attachment ? parseAgentOutboundAttachment(attachment) : null;
-    if (!trimmedBody && !preparedAttachment) {
-      throw appError('EMPTY_BODY', 'El mensaje no puede estar vacío', 400);
-    }
-    const normalizedRequestId = normalizeClientRequestId(clientRequestId);
-    if (!normalizedRequestId) {
-      throw appError('CLIENT_REQUEST_ID_REQUIRED', 'clientRequestId es obligatorio para envíos con adjunto', 400);
-    }
-    const requestHash = hashAgentSendPayload({
-      body: trimmedBody,
-      attachmentSha256: preparedAttachment?.sha256 || '',
-    });
-
-    const replay = await this._loadSuccessfulReplay(ctx, normalizedRequestId, requestHash);
-    if (replay) {
-      return {
-        ok: true,
-        message: replay.message,
-        conversation: replay.conversation,
-        idempotent: true,
-        error: null,
-        deliveryState: OUTBOUND_DELIVERY_STATES.CONFIRMED,
-      };
-    }
-
-    await this._guardUncertainOrConflict(ctx, normalizedRequestId, requestHash);
-
-    let stagedStorage = null;
-    const preReserved = await this._findReservedOutbound(ctx, normalizedRequestId, requestHash);
-
-    let persisted;
-    if (preReserved) {
-      persisted = preReserved;
-    } else {
-      if (preparedAttachment) {
-        stagedStorage = await storePreparedOutboundAttachment(preparedAttachment);
-      }
-      try {
-        persisted = await this._persistReservedOutbound(ctx, {
-          clientRequestId: normalizedRequestId,
-          batchClientRequestId,
-          requestHash,
-          trimmedBody,
-          includeBody,
-          preparedAttachment,
-          stagedStorage,
-          provider: ctx.conversation.provider,
-        });
-      } catch (error) {
-        if (stagedStorage) {
-          await discardStoredOutboundAttachment(stagedStorage.root, stagedStorage.storageKey);
-        }
-        throw error;
-      }
-      if (stagedStorage && !persisted.created) {
-        await discardStoredOutboundAttachment(stagedStorage.root, stagedStorage.storageKey);
-        stagedStorage = null;
-      }
-    }
-
-    const twilioBody = persisted.message?.metadataJson?.outboundDelivery?.includeBody
-      ? String(persisted.message.body || '').trim()
-      : trimmedBody;
-
-    const deliver = await this._deliverReservedMessage(ctx, persisted, {
-      trimmedBody: twilioBody,
-    });
-
-    if (deliver.notify) {
-      notifyConversationMessageCreated(deliver.conversation, deliver.mappedMessage);
-    }
-
-    return {
-      ok: deliver.ok,
-      message: deliver.mappedMessage,
-      conversation: mapConversationPublic(deliver.conversation),
-      idempotent: deliver.idempotent,
-      error: deliver.error || null,
-      deliveryState: deliver.deliveryState,
-    };
+  async sendSingleItem(ctx, input = {}) {
+    return runSendSingleItem(this, ctx, input);
   }
 
   async sendBatch(ctx, { body = '', attachments = [], batchClientRequestId = null } = {}) {

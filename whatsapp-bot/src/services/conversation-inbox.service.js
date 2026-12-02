@@ -1,7 +1,6 @@
 import conversationRepository from '../repositories/conversation.repository.js';
 import auditLogRepository from '../repositories/audit-log.repository.js';
 import conversationMessageRepository from '../repositories/conversation-message.repository.js';
-import conversationSearchRepository from '../repositories/conversation-search.repository.js';
 import conversationSessionRepository from '../repositories/conversation-session.repository.js';
 import humanHandoffRepository from '../repositories/human-handoff.repository.js';
 import conversationService from './conversation.service.js';
@@ -36,11 +35,8 @@ import {
   outcomeFromError,
 } from './conversation-attention-transition-log.js';
 import { createHttpAppError } from '../utils/http-app-error.js';
-import {
-  hydrateMessagesPublic,
-  parseConversationMessagesQuery,
-  parsePositiveInt,
-} from './conversation-inbox/messages-query.js';
+import { parseConversationMessagesQuery } from './conversation-inbox/messages-query.js';
+import { listConversationMessagePages } from './conversation-inbox/messages-pages.js';
 import { parseListFilters, withAttention } from './conversation-inbox/filters.js';
 import {
   resolveInboxAttachmentFile,
@@ -148,107 +144,8 @@ export class ConversationInboxService {
       throw appError('NOT_FOUND', 'Conversación no encontrada', 404);
     }
 
-    const {
-      limit,
-      offset,
-      order,
-      aroundMessageId,
-      beforeMessageId,
-      afterMessageId,
-      tail,
-    } = parseConversationMessagesQuery(query);
-
-    if (aroundMessageId) {
-      const before = parsePositiveInt(query.before, { fallback: 40, min: 0, max: 100 });
-      const after = parsePositiveInt(query.after, { fallback: 40, min: 0, max: 100 });
-      const window = await conversationSearchRepository.listAroundMessage(
-        conversationId,
-        aroundMessageId,
-        { before, after },
-      );
-      if (!window) {
-        throw appError('NOT_FOUND', 'Mensaje no encontrado en esta conversación', 404);
-      }
-      const items = await hydrateMessagesPublic(window.items);
-      return {
-        items,
-        focusMessageId: window.focusMessageId,
-        hasMoreBefore: window.hasMoreBefore,
-        hasMoreAfter: window.hasMoreAfter,
-        mode: 'around',
-        limit: before + after + 1,
-      };
-    }
-
-    if (beforeMessageId) {
-      const pageLimit = parsePositiveInt(query.limit, { fallback: 50, min: 1, max: 100 });
-      const page = await conversationSearchRepository.listBeforeMessage(
-        conversationId,
-        beforeMessageId,
-        pageLimit,
-      );
-      if (!page) {
-        throw appError('NOT_FOUND', 'Mensaje no encontrado en esta conversación', 404);
-      }
-      const items = await hydrateMessagesPublic(page.items);
-      return {
-        items,
-        hasMoreBefore: page.hasMoreBefore,
-        mode: 'before',
-        anchorMessageId: beforeMessageId,
-        limit: pageLimit,
-      };
-    }
-
-    if (afterMessageId) {
-      const pageLimit = parsePositiveInt(query.limit, { fallback: 50, min: 1, max: 100 });
-      const page = await conversationSearchRepository.listAfterMessage(
-        conversationId,
-        afterMessageId,
-        pageLimit,
-      );
-      if (!page) {
-        throw appError('NOT_FOUND', 'Mensaje no encontrado en esta conversación', 404);
-      }
-      const items = await hydrateMessagesPublic(page.items);
-      return {
-        items,
-        hasMoreAfter: page.hasMoreAfter,
-        mode: 'after',
-        anchorMessageId: afterMessageId,
-        limit: pageLimit,
-      };
-    }
-
-    if (tail) {
-      const tailLimit = Math.min(limit, 500);
-      const { items: messages, hasMoreBefore } = await conversationMessageRepository.listLatestTail(
-        conversationId,
-        tailLimit,
-      );
-      const items = await hydrateMessagesPublic(messages);
-      return {
-        items,
-        hasMoreBefore,
-        limit: tailLimit,
-        offset: 0,
-        order: 'asc',
-        mode: 'tail',
-      };
-    }
-
-    const [messages, total] = await Promise.all([
-      conversationMessageRepository.listByConversationId(conversationId, { limit, offset, order }),
-      conversationMessageRepository.countByConversationId(conversationId),
-    ]);
-
-    return {
-      items: await hydrateMessagesPublic(messages),
-      total,
-      limit,
-      offset,
-      order,
-    };
+    const parsed = parseConversationMessagesQuery(query);
+    return listConversationMessagePages(conversationId, parsed, query);
   }
 
   async openMessageAttachmentContent(conversationId, messageId, attachmentId, options = {}) {
