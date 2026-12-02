@@ -22,6 +22,7 @@ import {
   shouldBlockGlobalMenuDuringEmailCapture,
   tryHandleEmailCollectionInput,
 } from './email-collection-runtime.js';
+import { resolveFirstContactIncomingMessage } from './flow-engine/first-contact-bootstrap.js';
 
 const CANCEL_INPUTS = new Set(['salir', 'cancelar', 'terminar']);
 
@@ -53,117 +54,18 @@ export class FlowEngine {
       : false;
     let session = sessionService.getSession(userId, perfContext);
 
-    // 1. Manejo de Inicio Automático (Si no hay sesión)
     if (!session) {
-      const targetFlowId = explicitFlowId || flowLoader.getDefaultFlowId();
-      const useSnapshot =
-        flowSnapshot
-        && typeof flowSnapshot === 'object'
-        && flowSnapshot.id === targetFlowId
-        && Array.isArray(flowSnapshot.nodes);
-      const flowBundle = useSnapshot
-        ? {
-          flow: flowSnapshot,
-          compiled: compileFlow(flowSnapshot),
-          flowSource: 'snapshot',
-          flowCacheHit: true,
-        }
-        : await this.getFlow(targetFlowId, flowMode, null, perfContext);
-      const flow = flowBundle.flow;
-      const compiled = flowBundle.compiled;
-      const startNodeId = resolveInitialNodeId(flow, hasStoredEmail);
-
-      session = await sessionService.createSession(
+      return resolveFirstContactIncomingMessage(this, {
         userId,
-        targetFlowId,
-        startNodeId,
-        {
-          ...(useSnapshot ? { simulatorFlowOverride: flowSnapshot } : {}),
-        },
-        perfContext
-      );
-      session = await conversationTracker.ensureSessionContext(userId, flow, session, perfContext);
-      await sessionService.updateSession(
-        userId,
-        conversationTracker.buildMessagePatch(text),
-        perfContext
-      );
-
-      const openingCommand = detectGlobalCommand(rawText);
-      if (openingCommand.type === 'human') {
-        const globalResult = await this._resolveGlobalCommand({
-          globalCommand: 'human',
-          userId,
-          flow,
-          compiled,
-          session,
-          flowMode,
-          perfContext,
-          hasStoredEmail,
-        });
-        if (globalResult) {
-          perfContext?.add?.('globalCommand', 'human');
-          perfContext?.add?.('firstContact', true);
-          perfContext?.add?.('resolveIncomingMessageMs', roundMs(nowMs() - resolveStart));
-          logPerf('flow_resolve', {
-            flowId: flow.id,
-            version: flow.version,
-            nodeId: globalResult.currentNodeId,
-            resolveMs: perfContext?.toJSON?.().resolveIncomingMessageMs,
-            globalCommand: 'human',
-            matched: 'first_contact_human',
-          });
-          return globalResult;
-        }
-      }
-
-      const entryLookupStart = nowMs();
-      const entryNode = this._getNode(compiled, flow, startNodeId);
-      perfContext?.add?.('entryNodeLookupMs', roundMs(nowMs() - entryLookupStart));
-      if (!entryNode) {
-        console.warn(
-          `[FlowEngine] entryNode "${startNodeId}" no existe en flujo "${targetFlowId}".`,
-        );
-        throw new Error(
-          `[FlowEngine] entryNode "${startNodeId}" no existe en el flujo "${targetFlowId}".`,
-        );
-      }
-
-      // Si el entryNode es un redirect, lo procesamos recursivamente
-      if (entryNode.type === 'redirect') {
-        perfContext?.add?.('wasRedirect', true);
-        const result = await this.processNode(
-          userId,
-          entryNode,
-          compiled,
-          flow,
-          {},
-          session,
-          '',
-          flowMode,
-          perfContext
-        );
-        perfContext?.add?.('resolveIncomingMessageMs', roundMs(nowMs() - resolveStart));
-        return result;
-      }
-
-      const result = {
-        reply: entryNode.message,
-        flowId: session.flowId,
-        currentNodeId: session.currentNode,
-        variables: session.variables,
-      };
-      perfContext?.add?.('currentNodeId', session.currentNode);
-      perfContext?.add?.('resolveIncomingMessageMs', roundMs(nowMs() - resolveStart));
-      logPerf('flow_resolve', {
-        flowId: flow.id,
-        version: flow.version,
-        nodeId: session.currentNode,
-        resolveMs: perfContext?.toJSON?.().resolveIncomingMessageMs,
-        globalCommand: null,
-        matched: 'entry',
+        text,
+        rawText,
+        flowMode,
+        explicitFlowId,
+        flowSnapshot,
+        perfContext,
+        hasStoredEmail,
+        resolveStart,
       });
-      return result;
     }
 
     // 2. Cargar flujo y nodo actual de la sesión existente

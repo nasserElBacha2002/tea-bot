@@ -1,9 +1,7 @@
-import { createReadStream } from 'node:fs';
 import conversationRepository from '../repositories/conversation.repository.js';
 import auditLogRepository from '../repositories/audit-log.repository.js';
 import conversationMessageRepository from '../repositories/conversation-message.repository.js';
 import conversationSearchRepository from '../repositories/conversation-search.repository.js';
-import attachmentRepository from '../repositories/conversation-message-attachment.repository.js';
 import conversationSessionRepository from '../repositories/conversation-session.repository.js';
 import humanHandoffRepository from '../repositories/human-handoff.repository.js';
 import conversationService from './conversation.service.js';
@@ -19,36 +17,23 @@ import {
   mapSessionPublic,
 } from '../utils/conversation-inbox.mapper.js';
 import {
-  absoluteStoragePath,
-  resolveInboundMediaRoot,
-  verifyInboundMediaObject,
-} from '../utils/inbound-media-storage.js';
-import { normalizeInboundMimeType } from '../utils/inbound-media-policy.js';
-import {
-  attachmentDownloadFilename,
-  buildContentDispositionHeader,
-} from '../utils/http-content-disposition.js';
-import {
   notifyConversationAssigned,
   notifyConversationMessageCreated,
   notifyConversationReturnedToBot,
   notifyConversationUpdated,
 } from '../realtime/conversation-live.notify.js';
 import { validateContactName } from '../utils/contact-name.js';
-import { agentsMatch, labelForAssignedAgent } from '../utils/agent-identity.js';
+import { agentsMatch } from '../utils/agent-identity.js';
 import { canTakeoverConversation } from '../auth/roles.js';
-import { CONVERSATION_CHANNELS } from '../constants/conversation-channels.js';
 import {
   RETURN_TO_BOT_BODY,
   RETURN_TO_BOT_EVENT,
 } from '../utils/conversation-reentry-policy.js';
 import conversationTakeoverService, {
   actorFromAdminUser,
-  describeTakeoverAccess,
   isManualTakeoverEnabled,
 } from './conversation-takeover.service.js';
 import agentOutboundSendService from './agent-outbound-send.service.js';
-import twilioMessageDeliveryService from './twilio-message-delivery.service.js';
 import {
   OUTCOMES,
   REASON_CODES,
@@ -57,8 +42,24 @@ import {
   logAttentionTransition,
   outcomeFromError,
 } from './conversation-attention-transition-log.js';
-import { isUuid } from '../utils/conversation-search.js';
 import { createHttpAppError } from '../utils/http-app-error.js';
+import {
+  hydrateMessagesPublic,
+  parseConversationMessagesQuery,
+  parsePositiveInt,
+} from './conversation-inbox/messages-query.js';
+import {
+  HUMAN_REPLY_STATUSES,
+  humanAttentionReplyAllowed,
+  parseListFilters,
+  withAttention,
+} from './conversation-inbox/filters.js';
+import {
+  resolveInboxAttachmentFile,
+  streamInboxAttachmentToResponse,
+} from './conversation-inbox/attachments.js';
+
+const appError = createHttpAppError;
 
 function requireReturnActor(actor) {
   if (!actor?.agentId || !canTakeoverConversation(actor.role)) {
@@ -69,146 +70,6 @@ function requireReturnActor(actor) {
     );
   }
   return actor;
-}
-
-function groupAttachmentsByMessageId(rows) {
-  const map = new Map();
-  for (const row of rows || []) {
-    const list = map.get(row.messageId) || [];
-    list.push(row);
-    map.set(row.messageId, list);
-  }
-  return map;
-}
-
-async function hydrateMessagesPublic(messages) {
-  const attachmentMap = groupAttachmentsByMessageId(
-    await attachmentRepository.findByMessageIds(messages.map((m) => m.id)),
-  );
-  const deliveryMap = await twilioMessageDeliveryService.buildDeliveryStatusMapForMessages(messages);
-  return twilioMessageDeliveryService.mapMessagesPublicWithDelivery(
-    messages,
-    attachmentMap,
-    deliveryMap,
-  );
-}
-
-function parsePositiveInt(value, { fallback, min = 1, max }) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(Math.max(Math.trunc(n), min), max);
-}
-
-function wantsTailLoad(query) {
-  const tail = String(query.tail ?? query.mode ?? '').toLowerCase();
-  return tail === '1' || tail === 'true' || tail === 'tail';
-}
-
-function optionalMessageId(value) {
-  if (value == null || value === '') return null;
-  const id = String(value).trim();
-  if (!isUuid(id)) {
-    throw appError('VALIDATION', 'Identificador de mensaje inválido', 400);
-  }
-  return id;
-}
-
-function parseConversationMessagesQuery(query = {}) {
-  if (query.limit != null && query.limit !== '' && !Number.isInteger(Number(query.limit))) {
-    throw appError('VALIDATION', 'limit debe ser un entero entre 1 y 500', 400);
-  }
-  const limit = Math.min(Math.max(Number(query.limit) || 100, 1), 500);
-  if (query.offset != null && query.offset !== '' && !Number.isInteger(Number(query.offset))) {
-    throw appError('VALIDATION', 'offset debe ser un entero mayor o igual a 0', 400);
-  }
-  const offset = Math.max(Number(query.offset) || 0, 0);
-  const order = String(query.order || 'asc').toLowerCase() === 'desc' ? 'desc' : 'asc';
-  const aroundMessageId = optionalMessageId(query.aroundMessageId);
-  const beforeMessageId = optionalMessageId(query.beforeMessageId);
-  const afterMessageId = optionalMessageId(query.afterMessageId);
-  const tail = wantsTailLoad(query);
-
-  const anchorCount = [aroundMessageId, beforeMessageId, afterMessageId].filter(Boolean).length;
-  if (anchorCount > 1) {
-    throw appError(
-      'VALIDATION',
-      'aroundMessageId, beforeMessageId y afterMessageId son mutuamente excluyentes',
-      400,
-    );
-  }
-  if (tail && anchorCount > 0) {
-    throw appError('VALIDATION', 'tail no combina con anclas de mensaje', 400);
-  }
-  if (tail && (offset > 0 || order === 'desc')) {
-    throw appError('VALIDATION', 'tail requiere offset 0 y order asc', 400);
-  }
-  if (anchorCount > 0 && offset > 0) {
-    throw appError('VALIDATION', 'offset no aplica con anclas de mensaje', 400);
-  }
-
-  return {
-    limit,
-    offset,
-    order,
-    aroundMessageId,
-    beforeMessageId,
-    afterMessageId,
-    tail,
-  };
-}
-
-function humanAttentionReplyAllowed(locked, viewer) {
-  if (!viewer?.agentId || !canTakeoverConversation(viewer.role)) return false;
-  return locked?.status === 'assigned' || locked?.status === 'paused';
-}
-
-const ALLOWED_STATUS = new Set(['bot', 'waiting_human', 'assigned', 'closed', 'paused']);
-const ALLOWED_CHANNEL = new Set(CONVERSATION_CHANNELS);
-const ALLOWED_PROVIDER = new Set(['twilio', 'internal']);
-const ALLOWED_SORT = new Set([
-  'last_message_at_desc',
-  'last_message_at_asc',
-  'started_at_desc',
-]);
-
-const HUMAN_REPLY_STATUSES = new Set(['waiting_human', 'assigned', 'paused']);
-
-function parseListFilters(query = {}) {
-  const filters = {
-    limit: query.limit,
-    offset: query.offset,
-    sort: ALLOWED_SORT.has(query.sort) ? query.sort : 'last_message_at_desc',
-  };
-
-  if (query.status && ALLOWED_STATUS.has(query.status)) {
-    filters.status = query.status;
-  }
-  if (query.channel && ALLOWED_CHANNEL.has(query.channel)) {
-    filters.channel = query.channel;
-  }
-  if (query.provider && ALLOWED_PROVIDER.has(query.provider)) {
-    filters.provider = query.provider;
-  }
-  if (query.search && String(query.search).trim()) {
-    filters.search = String(query.search).trim();
-  }
-  const reentryFlag = String(query.reentryPending ?? '').toLowerCase();
-  if (reentryFlag === '1' || reentryFlag === 'true' || reentryFlag === 'yes') {
-    filters.reentryPending = true;
-  }
-
-  return filters;
-}
-
-const appError = createHttpAppError;
-
-function withAttention(row, actor) {
-  const access = describeTakeoverAccess(row, actor);
-  return {
-    ...mapConversationPublic(row),
-    ...access,
-    assignedAgentLabel: labelForAssignedAgent(row?.assignedAgentId),
-  };
 }
 
 export class ConversationInboxService {
@@ -396,111 +257,15 @@ export class ConversationInboxService {
     };
   }
 
-  async openMessageAttachmentContent(conversationId, messageId, attachmentId, { download = false } = {}) {
+  async openMessageAttachmentContent(conversationId, messageId, attachmentId, options = {}) {
     await this.ensureReady();
-    const conversation = await conversationRepository.getConversationById(conversationId);
-    if (!conversation) {
-      throw appError('NOT_FOUND', 'Conversación no encontrada', 404);
-    }
-
-    const attachment = await attachmentRepository.findById(attachmentId);
-    if (
-      !attachment
-      || attachment.conversationId !== conversationId
-      || attachment.messageId !== messageId
-    ) {
-      throw appError('NOT_FOUND', 'Adjunto no encontrado', 404);
-    }
-
-    if (attachment.status !== 'stored' || !attachment.storageKey) {
-      throw appError('ATTACHMENT_NOT_AVAILABLE', 'El adjunto no está disponible', 404);
-    }
-
-    const rootDir = resolveInboundMediaRoot();
-    let readable = false;
-    try {
-      readable = await verifyInboundMediaObject(rootDir, attachment.storageKey);
-    } catch {
-      readable = false;
-    }
-    if (!readable) {
-      throw appError('NOT_FOUND', 'Archivo no encontrado', 404);
-    }
-
-    const mimeType = normalizeInboundMimeType(attachment.mimeType) || 'application/octet-stream';
-    const isImage = mimeType === 'image/jpeg' || mimeType === 'image/png';
-    const disposition = download || !isImage ? 'attachment' : 'inline';
-
-    return {
-      absolutePath: absoluteStoragePath(rootDir, attachment.storageKey),
-      mimeType,
-      disposition,
-      filename: attachmentDownloadFilename(attachment),
-      byteSize: attachment.byteSize,
-    };
+    return resolveInboxAttachmentFile(conversationId, messageId, attachmentId, options);
   }
 
-  async streamMessageAttachmentContent(conversationId, messageId, attachmentId, res, { download = false } = {}) {
-    const file = await this.openMessageAttachmentContent(
-      conversationId,
-      messageId,
-      attachmentId,
-      { download },
-    );
-
-    if (res.destroyed || res.writableEnded) {
-      throw createHttpAppError('CLIENT_CLOSED', 'Cliente desconectado', 499);
-    }
-
-    let completed = false;
-    let fileStream = null;
-
-    const cleanup = () => {
-      if (fileStream && !fileStream.destroyed) fileStream.destroy();
-    };
-
-    return new Promise((resolve, reject) => {
-      const fail = (error) => {
-        if (completed) return;
-        completed = true;
-        cleanup();
-        if (!res.headersSent) reject(error);
-        else {
-          res.destroy();
-          resolve();
-        }
-      };
-
-      res.on('close', () => {
-        if (!completed) cleanup();
-      });
-
-      try {
-        res.setHeader('Content-Type', file.mimeType);
-        res.setHeader('X-Content-Type-Options', 'nosniff');
-        res.setHeader('Cache-Control', 'private, no-store');
-        res.setHeader(
-          'Content-Disposition',
-          buildContentDispositionHeader(file.disposition, file.filename),
-        );
-        if (file.byteSize != null && file.byteSize >= 0) {
-          res.setHeader('Content-Length', String(file.byteSize));
-        }
-      } catch (error) {
-        fail(error);
-        return;
-      }
-
-      fileStream = createReadStream(file.absolutePath);
-      fileStream.on('error', () => {
-        fail(appError('NOT_FOUND', 'Archivo no encontrado', 404));
-      });
-      fileStream.on('end', () => {
-        completed = true;
-        resolve();
-      });
-      fileStream.pipe(res);
-    });
+  async streamMessageAttachmentContent(conversationId, messageId, attachmentId, res, options = {}) {
+    await this.ensureReady();
+    const file = await resolveInboxAttachmentFile(conversationId, messageId, attachmentId, options);
+    return streamInboxAttachmentToResponse(file, res);
   }
 
   async claimConversation(conversationId, agentId, actor = null) {

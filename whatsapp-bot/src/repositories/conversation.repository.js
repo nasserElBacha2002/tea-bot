@@ -6,6 +6,9 @@ import { clampRetentionBatchSize } from '../utils/conversation-retention.js';
 import { isManualTakeoverEnabled } from '../utils/manual-takeover-flag.js';
 import { createHttpAppError } from '../utils/http-app-error.js';
 
+/** @typedef {import('../types/persistence-options.js').RetentionBatchOptions} RetentionBatchOptions */
+/** @typedef {import('../types/persistence-options.js').TransactionOptions} TransactionOptions */
+
 function canonicalAgentId(value) {
   if (value == null) return null;
   const text = String(value).trim();
@@ -548,7 +551,12 @@ class ConversationRepository {
    * El DELETE revalida el cutoff para no borrar actividad nueva (cierra TOCTOU).
    * UPDLOCK + READPAST: no espera filas que inbound está actualizando.
    */
-  async listInactiveBatchIdsBefore(cutoff, { limit = 100, transaction } = {}) {
+  /**
+   * @param {Date | string} cutoff
+   * @param {TransactionOptions & { limit?: number }} [options]
+   */
+  async listInactiveBatchIdsBefore(cutoff, options = {}) {
+    const { limit = 100, transaction } = options;
     const safeLimit = clampRetentionBatchSize(limit);
     const { rows } = await query(
       `SELECT TOP ($2) id
@@ -562,7 +570,12 @@ class ConversationRepository {
     return (rows || []).map((row) => row.id);
   }
 
-  async deleteInactiveBatchBefore(cutoff, { limit = 100, transaction, attachmentRepo } = {}) {
+  /**
+   * @param {Date | string} cutoff
+   * @param {RetentionBatchOptions} [options]
+   */
+  async deleteInactiveBatchBefore(cutoff, options = {}) {
+    const { limit = 100, transaction, attachmentRepo } = options;
     if (transaction) {
       const batch = await this.deleteInactiveRetentionBatch(cutoff, {
         limit,
@@ -584,7 +597,12 @@ class ConversationRepository {
   /**
    * Un solo batch transaccional: candidatos, adjuntos, delivery_status y DELETE revalidado.
    */
-  async deleteInactiveRetentionBatch(cutoff, { limit = 100, transaction, attachmentRepo } = {}) {
+  /**
+   * @param {Date | string} cutoff
+   * @param {RetentionBatchOptions} options
+   */
+  async deleteInactiveRetentionBatch(cutoff, options = {}) {
+    const { limit = 100, transaction, attachmentRepo } = options;
     if (!transaction) {
       throw new Error('deleteInactiveRetentionBatch requires an active transaction');
     }

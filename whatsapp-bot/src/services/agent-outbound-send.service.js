@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import conversationRepository from '../repositories/conversation.repository.js';
 import conversationMessageRepository from '../repositories/conversation-message.repository.js';
 import attachmentRepository from '../repositories/conversation-message-attachment.repository.js';
@@ -15,123 +15,32 @@ import {
   parseAgentOutboundAttachment,
   storePreparedOutboundAttachment,
 } from './outbound-agent-media.service.js';
-import { createHttpAppError } from '../utils/http-app-error.js';
+import { OUTBOUND_DELIVERY_STATES } from './agent-outbound-send/constants.js';
+import {
+  AGENT_SEND_OPERATION,
+  appError,
+  expireStaleOutboundDispatchLeases,
+  findAgentSendOperation,
+  hashAgentSendPayload,
+  insertAgentSendOperation,
+  isUniqueViolation,
+  loadMessageForClientRequest,
+  mapPublicResult,
+  maxOutboundBatchSize,
+  normalizeClientRequestId,
+  outboundDeliveryMeta,
+  tryAcquireOutboundDispatchLease,
+  twilioOutcomeFromError,
+} from './agent-outbound-send/helpers.js';
 
-const AGENT_SEND_OPERATION = 'agent_send_message';
-export const OUTBOUND_DELIVERY_STATES = {
-  PENDING: 'pending',
-  CONFIRMED: 'confirmed',
-  FAILED: 'failed',
-  UNCERTAIN: 'uncertain',
-};
-
-const DEFAULT_MAX_BATCH = 5;
-const DEFAULT_DISPATCH_LEASE_MS = 2 * 60 * 1000;
-
-function dispatchLeaseMs() {
-  const parsed = Number(process.env.OUTBOUND_DISPATCH_LEASE_MS);
-  if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_DISPATCH_LEASE_MS;
-  return Math.min(Math.floor(parsed), 10 * 60 * 1000);
-}
-
-const appError = createHttpAppError;
-
-function isUniqueViolation(error) {
-  return error?.number === 2627 || error?.number === 2601;
-}
-
-function normalizeClientRequestId(raw) {
-  const value = String(raw || '').trim();
-  if (!value || value.length > 80) return null;
-  return value;
-}
-
-export function maxOutboundBatchSize() {
-  const parsed = Number(process.env.INBOX_OUTBOUND_MAX_ATTACHMENTS);
-  if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_MAX_BATCH;
-  return Math.min(Math.floor(parsed), DEFAULT_MAX_BATCH);
-}
-
-export function hashAgentSendPayload({ body = '', attachmentSha256 = '' } = {}) {
-  const seed = `${String(body || '').trim()}\n${String(attachmentSha256 || '')}`;
-  return createHash('sha256').update(seed).digest('hex');
-}
-
-async function findAgentSendOperation(conversationId, clientRequestId, { transaction } = {}) {
-  return conversationOperationRequestRepository.find(
-    conversationId,
-    AGENT_SEND_OPERATION,
-    clientRequestId,
-    { transaction },
-  );
-}
-
-async function insertAgentSendOperation(entry, { transaction } = {}) {
-  await conversationOperationRequestRepository.insert(
-    {
-      conversationId: entry.conversationId,
-      operation: AGENT_SEND_OPERATION,
-      clientRequestId: entry.clientRequestId,
-      actorAgentId: entry.actorAgentId,
-      requestHash: entry.requestHash,
-    },
-    { transaction },
-  );
-}
-
-function outboundDeliveryMeta(base, patch) {
-  return {
-    ...(base || {}),
-    outboundDelivery: {
-      ...(base?.outboundDelivery || {}),
-      ...patch,
-    },
-  };
-}
-
-async function expireStaleOutboundDispatchLeases(messageId) {
-  await conversationMessageRepository.expireStaleOutboundDispatchLeases(messageId);
-}
-
-/**
- * Arrienda exclusivamente el despacho Twilio de un mensaje pending/failed (sin transacción abierta).
- */
-async function tryAcquireOutboundDispatchLease(messageId, workerId) {
-  await expireStaleOutboundDispatchLeases(messageId);
-  const leaseUntil = new Date(Date.now() + dispatchLeaseMs()).toISOString();
-  return conversationMessageRepository.tryAcquireOutboundDispatchLease(
-    messageId,
-    workerId,
-    leaseUntil,
-  );
-}
-
-async function loadMessageForClientRequest(conversationId, clientRequestId, { transaction } = {}) {
-  return conversationMessageRepository.findByClientRequestId(
-    conversationId,
-    clientRequestId,
-    { transaction },
-  );
-}
-
-function mapPublicResult(conversation, message, attachments = []) {
-  return {
-    ok: true,
-    message: mapMessagePublic(message, { attachments }),
-    conversation: mapConversationPublic(conversation),
-    idempotent: false,
-  };
-}
-
-export function twilioOutcomeFromError(error) {
-  if (error?.code === 'TWILIO_SEND_FAILED') {
-    return { state: OUTBOUND_DELIVERY_STATES.FAILED, retryable: true };
-  }
-  if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT' || error?.code === 'ENOTFOUND') {
-    return { state: OUTBOUND_DELIVERY_STATES.UNCERTAIN, retryable: false };
-  }
-  return { state: OUTBOUND_DELIVERY_STATES.FAILED, retryable: Boolean(error?.code === 'TWILIO_SEND_FAILED') };
-}
+export { OUTBOUND_DELIVERY_STATES } from './agent-outbound-send/constants.js';
+export {
+  maxOutboundBatchSize,
+  hashAgentSendPayload,
+  twilioOutcomeFromError,
+  expireStaleOutboundDispatchLeases,
+  tryAcquireOutboundDispatchLease,
+} from './agent-outbound-send/helpers.js';
 
 class AgentOutboundSendService {
   async sendSingleItem(ctx, {
@@ -808,4 +717,3 @@ class AgentOutboundSendService {
 
 const agentOutboundSendService = new AgentOutboundSendService();
 export default agentOutboundSendService;
-export { expireStaleOutboundDispatchLeases, tryAcquireOutboundDispatchLease };
