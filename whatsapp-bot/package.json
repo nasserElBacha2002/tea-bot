@@ -10,6 +10,8 @@
     "cli": "node src/cli/playground.js",
     "test": "node scripts/run-test-suite.js",
     "test:unit": "node --test src/services/flow-engine.service.test.js",
+    "test:twilio-recovery": "node scripts/run-twilio-recovery-audit.js",
+    "test:flow-engine": "node scripts/run-flow-engine-tests.js",
     "db:migrate": "node src/db/migrate.js",
     "db:migrate:status": "node scripts/db-migrate-status.js",
     "db:migrate:dry-run": "node scripts/db-migrate-dry-run.js",

@@ -176,6 +176,36 @@ test('SQL: lotes mantienen estado independiente por MessageSid', async (t) => {
   assert.equal(rowB?.errorCode, '30008');
 });
 
+test('SQL: undelivered es terminal y no retrocede a delivered', async (t) => {
+  const reason = await skipReason();
+  if (reason) {
+    t.skip(reason);
+    return;
+  }
+
+  const sid = `SM-D436-UND-${randomUUID()}`;
+  t.after(async () => {
+    await cleanupDelivery(sid);
+  });
+
+  await twilioMessageDeliveryService.processStatusCallback({
+    MessageSid: sid,
+    MessageStatus: 'undelivered',
+    ErrorCode: '30003',
+    ErrorMessage: 'Unreachable destination',
+  });
+
+  const blocked = await twilioMessageDeliveryService.processStatusCallback({
+    MessageSid: sid,
+    MessageStatus: 'delivered',
+  });
+  assert.equal(blocked.applied, false);
+
+  const row = await repository.getDeliveryStatusRow('twilio', sid);
+  assert.equal(row?.status, 'undelivered');
+  assert.equal(row?.errorCode, '30003');
+});
+
 test('SQL: falla la notificación y el callback duplicado recupera sin regresar estado', async (t) => {
   const reason = await skipReason();
   if (reason) {
