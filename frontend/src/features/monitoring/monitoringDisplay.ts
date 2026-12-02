@@ -14,6 +14,11 @@ export function monitoringBadgeColor(value: string | null | undefined): BadgeCol
   return 'default';
 }
 
+export function formatNullableNumber(value: number | null | undefined) {
+  if (value == null) return '—';
+  return value;
+}
+
 export function formatMonitoringTime(value: string | null | undefined): string {
   if (!value) return '—';
   const date = new Date(value);

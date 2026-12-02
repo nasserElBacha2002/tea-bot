@@ -24,7 +24,15 @@ import { useConversationReadState } from '../hooks/useConversationReadState';
 import type { ConversationListFilters } from '../types/conversation.types';
 import { extractApiError } from '../../../utils/apiError';
 import { useCurrentAgent } from '../hooks/useCurrentAgent';
-import { isConversationDerivedUnread } from '../utils/conversationUnread';
+import {
+  deriveInboxUnreadIds,
+  describeDetailLoadError,
+  describeListLoadError,
+  describeMessagesError,
+  isConversationPersistenceFailure,
+  shouldRefreshAfterActionFailure,
+  summarizeInboxUnread,
+} from './conversationInboxView';
 import { conversationUiDensity } from '../constants/conversationUiDensity';
 import { useResizableSidebarWidth } from '../hooks/useResizableSidebarWidth';
 import { ConversationSidebarResizeHandle } from '../components/ConversationSidebarResizeHandle';
@@ -288,68 +296,32 @@ export const ConversationsPage: React.FC = () => {
 
   const selectedReadAt = selectedId ? getReadAt(selectedId) : null;
 
-  const derivedUnreadIds = useMemo(() => {
-    const next = new Set(unreadIds);
-    for (const item of listItems) {
-      if (item.status === 'closed') continue;
-      if (selectedId === item.id) continue;
-      if ((unreadCounts[item.id] ?? 0) > 0 || unreadIds.has(item.id)) {
-        next.add(item.id);
-        continue;
-      }
-      if (isConversationDerivedUnread(item, getReadAt(item.id))) {
-        next.add(item.id);
-      }
-    }
-    return next;
-  }, [listItems, unreadIds, unreadCounts, selectedId, getReadAt]);
+  const derivedUnreadIds = useMemo(
+    () => deriveInboxUnreadIds({
+      listItems,
+      unreadIds,
+      unreadCounts,
+      selectedId,
+      getReadAt,
+    }),
+    [listItems, unreadIds, unreadCounts, selectedId, getReadAt],
+  );
 
-  const globalUnread = useMemo(() => {
-    let unread = 0;
-    let waiting = 0;
-    for (const item of listItems) {
-      const count = unreadCounts[item.id] ?? 0;
-      const isUnread =
-        count > 0 || derivedUnreadIds.has(item.id) || newConversationIds.has(item.id);
-      if (!isUnread || item.status === 'closed') continue;
-      unread += count > 0 ? count : 1;
-      if (item.status === 'waiting_human') waiting += 1;
-    }
-    return { unread, waiting };
-  }, [listItems, unreadCounts, derivedUnreadIds, newConversationIds]);
+  const globalUnread = useMemo(
+    () => summarizeInboxUnread({
+      listItems,
+      unreadCounts,
+      derivedUnreadIds,
+      newConversationIds,
+    }),
+    [listItems, unreadCounts, derivedUnreadIds, newConversationIds],
+  );
 
   const listApiError = listQuery.isError ? extractApiError(listQuery.error) : null;
-  const persistenceFailure =
-    listApiError != null
-    && (listApiError.code === 'CONVERSATION_PERSISTENCE_UNAVAILABLE'
-      || listApiError.code === 'DB_CONNECTION_FAILED'
-      || listApiError.code === 'DB_ENV_MISSING'
-      || listApiError.status === 503);
-
-  const listError =
-    listQuery.isError && !persistenceFailure
-      ? listQuery.error instanceof Error
-        ? listQuery.error.message
-        : 'Error al cargar conversaciones'
-      : null;
-
-  const detailErrorInfo = detailQuery.isError ? extractApiError(detailQuery.error) : null;
-  const detailError = detailQuery.isError
-    ? detailErrorInfo?.status === 404 || detailErrorInfo?.code === 'NOT_FOUND'
-      ? 'Conversación no encontrada'
-      : detailErrorInfo?.status === 401 || detailErrorInfo?.status === 403
-        ? detailErrorInfo.message
-        : detailQuery.error instanceof Error
-          ? detailQuery.error.message
-          : 'Error al cargar detalle'
-    : null;
-
-  const messagesError =
-    messagePane.error
-      ? messagePane.error instanceof Error
-        ? messagePane.error.message
-        : 'Error al cargar mensajes'
-      : null;
+  const persistenceFailure = isConversationPersistenceFailure(listApiError);
+  const listError = describeListLoadError(listQuery.error, listQuery.isError, persistenceFailure);
+  const detailError = describeDetailLoadError(detailQuery.error, detailQuery.isError);
+  const messagesError = describeMessagesError(messagePane.error);
 
   const runAction = async (fn: () => Promise<unknown>, success: string) => {
     setActionError(null);
@@ -361,12 +333,7 @@ export const ConversationsPage: React.FC = () => {
     } catch (e) {
       const info = extractApiError(e);
       setActionError(info.message);
-      if (
-        info.status === 409
-        || info.code === 'CONVERSATION_OWNED'
-        || info.code === 'STATUS_VERSION_CONFLICT'
-        || info.code === 'IDEMPOTENCY_STALE'
-      ) {
+      if (shouldRefreshAfterActionFailure(info)) {
         await handleRefresh();
       }
     }
