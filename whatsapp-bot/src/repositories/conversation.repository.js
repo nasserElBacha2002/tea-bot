@@ -464,6 +464,7 @@ class ConversationRepository {
    * @param {number} [filters.limit]
    * @param {number} [filters.offset]
    * @param {string} [filters.sort]
+   * @param {boolean} [filters.reentryPending]
    */
   _buildListWhere(filters, values) {
     const clauses = ['1 = 1'];

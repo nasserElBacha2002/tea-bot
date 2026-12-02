@@ -195,8 +195,9 @@ export function estimateWindowCostsFromSql(dailyRows, metricsWindow, options = {
       monthServiceKnown,
       fullCalendarMonth: fullMonth,
     });
-    if (estimate.costs.metaServiceFreeTier?.freeAppliedInDay != null) {
-      freeTierUsed += estimate.costs.metaServiceFreeTier.freeAppliedInDay;
+    const freeTier = estimate.costs.metaServiceFreeTier;
+    if (freeTier && 'freeAppliedInDay' in freeTier && freeTier.freeAppliedInDay != null) {
+      freeTierUsed += freeTier.freeAppliedInDay;
     } else if (monthServiceKnown) {
       freeTierUsed += Number(row.whatsappOutbound) || 0;
     }

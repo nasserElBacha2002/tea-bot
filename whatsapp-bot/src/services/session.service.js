@@ -187,6 +187,11 @@ class SessionService {
    * Limpia runtime solo si la sesión sigue asociada a la conversación eliminada.
    * Evita borrar estado de una conversación nueva del mismo contacto.
    */
+  /**
+   * @param {string} userId
+   * @param {string} deletedConversationId
+   * @param {{ resolveActiveConversation?: Function, perfContext?: object | null }} [options]
+   */
   async resetSessionForDeletedConversation(
     userId,
     deletedConversationId,

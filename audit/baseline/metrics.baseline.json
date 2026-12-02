@@ -3,7 +3,7 @@
   "numbers": {
     "duplication.lines": 18,
     "cycles.count": 2,
-    "backend.coverage.files_pct": 44.39,
+    "backend.coverage.files_pct": 48.33,
     "frontend.coverage.files_pct": 38.0,
     "solid.grasp.count": 27,
     "exceptions.empty": 0,
@@ -20,7 +20,7 @@
     "frontend.eslint.errors": 0,
     "frontend.eslint.warnings": 0,
     "frontend.tsc.errors": 0,
-    "backend.checkjs.errors": 106,
+    "backend.checkjs.errors": 0,
     "backend.syntax.errors": 0,
     "backend.unit_tests.fail_count": 0,
     "backend.unit_tests.failed": 0,

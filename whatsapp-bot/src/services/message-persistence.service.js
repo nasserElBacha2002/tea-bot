@@ -85,7 +85,7 @@ class MessagePersistenceService {
 
   /**
    * Antes del motor: conversación + mensaje inbound + sesión DB + hidratación opcional.
-   * @returns {{ conversation: object, dbSession: object | null, skipFlowEngine?: boolean } | null}
+   * @returns {Promise<{ conversation: object, dbSession: object | null, skipFlowEngine?: boolean, mediaOnly?: boolean } | null>}
    */
   async handleInbound(event) {
     if (!this.isEnabled()) return null;
@@ -312,7 +312,7 @@ class MessagePersistenceService {
 
   /**
    * Tras detectar handoff en el motor: cola humana, pausa sesión, confirma una vez.
-   * @returns {{ reply: string, shouldSendTwiml: boolean } | null}
+   * @returns {Promise<{ reply: string, shouldSendTwiml: boolean, aborted?: boolean, handoff?: object } | null>}
    */
   async handleHumanHandoff(conversationContext, engineResult, event) {
     if (!this.isEnabled() || !conversationContext?.conversation) return null;
@@ -372,11 +372,11 @@ class MessagePersistenceService {
 
   /**
    * Envuelve operaciones DB: loguea y no relanza (webhook sigue).
-   */
-  /**
-   * @param {{ required?: boolean }} [options]
    * required no traga el error cuando la base está habilitada.
    * Si la base está apagada, sigue devolviendo null para que el motor responda sin persistencia.
+   * @param {string} label
+   * @param {() => Promise<any>} fn
+   * @param {{ required?: boolean }} [options]
    */
   async safeRun(label, fn, { required = false } = {}) {
     if (!isConversationDbEnabled()) return null;

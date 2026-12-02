@@ -62,6 +62,7 @@ export class ConversationBotLifecycleService {
    *   runtimeSession?: typeof sessionService,
    *   runTransaction?: typeof withTransaction,
    *   logTransition?: typeof logAttentionTransition,
+   *   resolveResumeNodeKey?: typeof resolveResumeNodeKey,
    * }} [deps]
    */
   constructor(deps = {}) {

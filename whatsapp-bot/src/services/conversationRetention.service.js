@@ -58,6 +58,9 @@ export class ConversationRetentionService {
    *   acquireLock?: typeof tryAcquireSessionAppLock,
    *   releaseLock?: typeof releaseSessionAppLock,
    *   verifyLock?: (resource: string) => Promise<boolean>,
+   *   listPendingStorageDeletes?: typeof listPendingStorageDeletes,
+   *   countPendingStorageDeletes?: typeof countPendingStorageDeletes,
+   *   ackPendingStorageDelete?: typeof ackPendingStorageDelete,
    * }} [deps]
    */
   constructor(deps = {}) {

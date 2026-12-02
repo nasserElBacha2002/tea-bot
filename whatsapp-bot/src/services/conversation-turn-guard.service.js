@@ -45,6 +45,10 @@ function versionMismatch(start, current) {
  * explícita de compatibilidad. Una fila persistida nunca se autoriza si SQL,
  * la fila, la versión o el esquema no se pueden verificar.
  */
+/**
+ * @param {{ conversation?: object, statusVersionAtStart?: number | null, persist?: Function | null }} [input]
+ * @param {object} [deps]
+ */
 export async function authorizeAutomaticReply({
   conversation,
   statusVersionAtStart = null,

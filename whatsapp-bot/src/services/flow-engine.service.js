@@ -2,39 +2,29 @@ import flowDocumentService from './flow-document.service.js';
 import compositeFlowLoader from '../loaders/composite-flow-loader.js';
 import flowLoader from '../utils/flow-loader.js';
 import sessionService from './session.service.js';
-import conversationTracker from './conversationTracker.service.js';
 import conversationExportService from './conversationExport.service.js';
-import { config } from '../config.js';
-import { detectGlobalCommand } from '../utils/global-commands.js';
 import { compileFlow } from '../utils/compile-flow.js';
 import { normalizeFlowMatchText } from '../utils/flow-match-text.js';
-import { formatUnmatchedMenuReply, parseEnumeratedMenuOptions } from '../utils/flow-menu-options.js';
+import { parseEnumeratedMenuOptions } from '../utils/flow-menu-options.js';
 import {
   buildNodeTransitionIndex,
   resolveIndexedTransition,
 } from '../utils/flow-transition-index.js';
-import { logPerf, nowMs, roundMs } from '../utils/perf-timer.js';
+import { nowMs, roundMs } from '../utils/perf-timer.js';
 import { WELCOME_NODE_ID, COLLECT_EMAIL_NODE_ID, DEFAULT_INVALID_EMAIL_REPLY } from '../constants/contact-email-flow.js';
 import { resolveContactEmail } from './contact-email.service.js';
 import {
-  isEmailCollectionNode,
-  resolveInitialNodeId,
   shouldBlockGlobalMenuDuringEmailCapture,
-  tryHandleEmailCollectionInput,
 } from './email-collection-runtime.js';
 import { resolveFirstContactIncomingMessage } from './flow-engine/first-contact-bootstrap.js';
-
-const CANCEL_INPUTS = new Set(['salir', 'cancelar', 'terminar']);
+import { resolveExistingSessionIncomingMessage } from './flow-engine/existing-session.js';
+import { processFlowNode } from './flow-engine/process-node.js';
 
 export class FlowEngine {
   /**
    * Procesa el mensaje entrante y determina la siguiente respuesta y estado.
-   * @param {Object} params - Parámetros de entrada.
-   * @param {string} params.userId - El número de teléfono del usuario o ID de sesión.
-   * @param {string} params.text - El texto enviado por el usuario.
-   * @param {string} [params.flowMode='published'] - 'published' o 'draft'.
-   * @param {string} [params.flowId] - Forzar un flowId específico (útil para iniciar simulaciones).
-   * @returns {Object} - Respuesta estructurada { reply, flowId, currentNodeId, variables }.
+   * @param {import('../types/flow-resolve.js').ResolveIncomingMessageParams} params
+   * @returns {Promise<object>}
    */
   async resolveIncomingMessage({
     userId,
@@ -68,203 +58,21 @@ export class FlowEngine {
       });
     }
 
-    // 2. Cargar flujo y nodo actual de la sesión existente
-    const flowBundle = await this.getFlow(session.flowId, flowMode, session, perfContext);
-    const flow = flowBundle.flow;
-    const compiled = flowBundle.compiled;
-    session = await conversationTracker.ensureSessionContext(userId, flow, session, perfContext);
-    await sessionService.updateSession(
+    return resolveExistingSessionIncomingMessage(this, {
       userId,
-      conversationTracker.buildMessagePatch(text),
-      perfContext
-    );
-    session = sessionService.getSession(userId, perfContext) || session;
-    const nodeLookupStart = nowMs();
-    const currentNodeId = session.currentNode || session.nodeId;
-    let currentNode = this._getNode(compiled, flow, currentNodeId);
-    perfContext?.add?.('currentNodeLookupMs', roundMs(nowMs() - nodeLookupStart));
-
-    if (!currentNode) {
-      console.warn(
-        `[FlowEngine] Sesión corrupta: nodo "${session.currentNode}" inexistente en "${session.flowId}". Reiniciando conversación.`,
-      );
-      await sessionService.resetSession(userId, perfContext);
-      return this.resolveIncomingMessage({
-        userId,
-        text,
-        flowMode,
-        flowId: explicitFlowId,
-        flowSnapshot,
-        perfContext,
-        conversationContext,
-      });
-    }
-
-    if (!hasStoredEmail && isEmailCollectionNode(currentNode.id)) {
-      const emailResult = await tryHandleEmailCollectionInput({
-        rawText,
-        conversation: conversationContext,
-        collectEmailNode: currentNode,
-        welcomeNode: this._getNode(compiled, flow, WELCOME_NODE_ID),
-        inboundEventAt,
-        messageCreatedAt: inboundEventAt,
-      });
-      if (emailResult) {
-        await sessionService.updateSession(userId, {
-          currentNode: emailResult.currentNodeId,
-          variables: { ...(session.variables || {}), ...emailResult.variables },
-        }, perfContext);
-        session = sessionService.getSession(userId, perfContext) || session;
-        const result = {
-          reply: emailResult.reply,
-          flowId: flow.id,
-          currentNodeId: emailResult.currentNodeId,
-          variables: { ...(session.variables || {}), ...emailResult.variables },
-          emailSaved: emailResult.emailSaved,
-        };
-        perfContext?.add?.('resolveIncomingMessageMs', roundMs(nowMs() - resolveStart));
-        return result;
-      }
-    }
-
-    if (CANCEL_INPUTS.has(input)) {
-      await conversationExportService.exportFinalizedConversation(
-        userId,
-        'cancelled_by_user',
-        {
-          flowId: flow.id,
-          flowVersion: flow.version,
-          reason: 'cancelled_by_user',
-          lastNodeId: currentNode.id,
-        },
-        perfContext
-      );
-      await sessionService.resetSession(userId, perfContext);
-      return {
-        reply: 'Perfecto, cerramos la conversación por ahora. Si querés volver, escribinos cuando quieras.',
-        flowId: flow.id,
-        currentNodeId: null,
-        variables: {},
-      };
-    }
-
-    const globalCommand = detectGlobalCommand(rawText);
-    if (globalCommand.type) {
-      const globalResult = await this._resolveGlobalCommand({
-        globalCommand: globalCommand.type,
-        userId,
-        flow,
-        compiled,
-        session,
-        flowMode,
-        perfContext,
-        hasStoredEmail,
-      });
-      if (globalResult) {
-        perfContext?.add?.('globalCommand', globalCommand.type);
-        perfContext?.add?.('resolveIncomingMessageMs', roundMs(nowMs() - resolveStart));
-        logPerf('flow_resolve', {
-          flowId: flow.id,
-          version: flow.version,
-          nodeId: globalResult.currentNodeId,
-          resolveMs: perfContext?.toJSON?.().resolveIncomingMessageMs,
-          globalCommand: globalCommand.type,
-          matched: 'global',
-        });
-        return globalResult;
-      }
-    }
-
-    // 3. Evaluar transiciones según el input del usuario
-    const transitionStart = nowMs();
-    const transitionStats = this._transitionStats(currentNode);
-    let transitionEval = compiled
-      ? this.evaluateCompiledTransitionsDetailed(compiled, currentNode.id, input, flow.fallbackNode)
-      : this.evaluateTransitionsDetailed(currentNode, input, flow.fallbackNode);
-    const explainUnmatched = this._shouldExplainUnmatched(currentNode, transitionEval, flow);
-    let turnVariables = { ...(session.variables || {}) };
-    if (explainUnmatched) {
-      transitionEval = {
-        nextNodeId: currentNode.id,
-        reason: transitionEval.reason === 'default' || transitionEval.reason === 'stay_on_node'
-          ? 'unmatched_option'
-          : transitionEval.reason,
-        usedFallback: false,
-        matchedTransition: null,
-      };
-      turnVariables.unmatchedOptionCount = Number(turnVariables.unmatchedOptionCount || 0) + 1;
-    } else if (transitionEval.nextNodeId && transitionEval.nextNodeId !== currentNode.id) {
-      delete turnVariables.unmatchedOptionCount;
-    }
-    const nextNodeId = transitionEval.nextNodeId;
-    perfContext?.add?.('transitionEvalMs', roundMs(nowMs() - transitionStart));
-    perfContext?.add?.('currentNodeId', currentNode.id);
-    perfContext?.add?.('nextNodeId', nextNodeId);
-    perfContext?.add?.('transitionType', transitionEval.reason);
-    perfContext?.add?.('transitionCount', transitionStats.transitionCount);
-    perfContext?.add?.('transitionValuesCount', transitionStats.valueCount);
-    perfContext?.add?.('fellBack', transitionEval.usedFallback);
-    if (transitionEval.matchedTransition?.track) {
-      const trackedPatch = conversationTracker.buildTrackingPatch(session, transitionEval.matchedTransition);
-      if (Object.keys(trackedPatch).length > 0) {
-        await sessionService.updateSession(userId, trackedPatch, perfContext);
-        session = sessionService.getSession(userId, perfContext) || session;
-      }
-    }
-    if (transitionEval.usedFallback) {
-      await sessionService.updateSession(userId, conversationTracker.buildFallbackPatch(session), perfContext);
-      session = sessionService.getSession(userId, perfContext) || session;
-    }
-    const nextLookupStart = nowMs();
-    const nextNode = this._getNode(compiled, flow, nextNodeId);
-    perfContext?.add?.('nextNodeLookupMs', roundMs(nowMs() - nextLookupStart));
-    if (transitionEval.matchedTransition && nextNodeId) {
-      const nextNodeLabel = nextNode
-        ? (nextNode.label || nextNode.trackingLabel || nextNode.title || nextNode.name || '')
-        : '';
-      const transitionTrailPatch = conversationTracker.buildTransitionTrailPatch(
-        session,
-        currentNode.id,
-        nextNodeId,
-        transitionEval.matchedTransition,
-        nextNodeLabel
-      );
-      if (Object.keys(transitionTrailPatch).length > 0) {
-        await sessionService.updateSession(userId, transitionTrailPatch, perfContext);
-        session = sessionService.getSession(userId, perfContext) || session;
-      }
-    }
-
-    // 4. Procesar el siguiente nodo (lógica de tipo de nodo)
-    const result = await this.processNode(
-      userId,
-      nextNode,
-      compiled,
-      flow,
-      turnVariables,
-      session,
+      text,
       rawText,
+      input,
       flowMode,
-      perfContext
-    );
-    if (explainUnmatched) {
-      result.reply = formatUnmatchedMenuReply(
-        currentNode,
-        turnVariables.unmatchedOptionCount,
-        Boolean(this._resolveHumanNodeId(compiled, flow)),
-      );
-      result.unmatchedOption = true;
-    }
-    perfContext?.add?.('resolveIncomingMessageMs', roundMs(nowMs() - resolveStart));
-    logPerf('flow_resolve', {
-      flowId: flow.id,
-      version: flow.version,
-      nodeId: result.currentNodeId,
-      resolveMs: perfContext?.toJSON?.().resolveIncomingMessageMs,
-      globalCommand: perfContext?.toJSON?.().globalCommand || null,
-      matched: transitionEval.reason,
+      explicitFlowId,
+      flowSnapshot,
+      perfContext,
+      conversationContext,
+      inboundEventAt,
+      hasStoredEmail,
+      resolveStart,
+      session,
     });
-    return result;
   }
 
   /**
@@ -331,124 +139,20 @@ export class FlowEngine {
     lastInput = '',
     flowMode = 'published',
     perfContext = null,
-    options = {}
+    options = {},
   ) {
-    if (!node) {
-      console.warn(`[FlowEngine] processNode: siguiente nodo ausente (userId=${userId}).`);
-      await sessionService.resetSession(userId, perfContext);
-      return {
-        reply:
-          'Tuvimos un problema al continuar la conversación. Enviá cualquier mensaje para empezar de nuevo.',
-        flowId: flow.id,
-        currentNodeId: null,
-        variables: {},
-      };
-    }
-
-    let currentVariables = { ...variables };
-
-    // Lógica por tipo de nodo: 'capture' guarda el input en una variable
-    if (node.type === 'capture' && node.variableName) {
-      currentVariables[node.variableName] = lastInput;
-    }
-
-    // Actualizar sesión
-    await sessionService.updateSession(userId, {
-      currentNode: node.id,
-      variables: currentVariables,
-      ...conversationTracker.buildNodeVisitPatch(session, node.id),
-      __skipHistoryPush: Boolean(options.skipHistoryPush),
-      __resetHistory: Boolean(options.resetHistory),
-      __historyOverride: Array.isArray(options.historyOverride) ? options.historyOverride : undefined,
-    }, perfContext);
-
-    // Si es un nodo de tipo 'redirect', saltamos automáticamente al siguiente sin esperar input
-    if (node.type === 'redirect' && node.nextNode) {
-      const targetNode = this._getNode(compiled, flow, node.nextNode);
-      if (!targetNode) {
-        console.warn(
-          `[FlowEngine] redirect desde "${node.id}" apunta a nodo inexistente "${node.nextNode}".`,
-        );
-        await sessionService.resetSession(userId, perfContext);
-        return {
-          reply:
-            'Tuvimos un problema al continuar la conversación. Enviá cualquier mensaje para empezar de nuevo.',
-          flowId: flow.id,
-          currentNodeId: null,
-          variables: {},
-        };
-      }
-      const refreshedSession = sessionService.getSession(userId, perfContext);
-      return this.processNode(
-        userId,
-        targetNode,
-        compiled,
-        flow,
-        currentVariables,
-        refreshedSession,
-        '',
-        flowMode,
-        perfContext,
-        options
-      );
-    }
-
-    // Si es un mensaje informativo que redirige después de mostrarse (en la PRÓXIMA interacción)
-    if (node.type === 'message' && node.nextNode) {
-      await sessionService.updateSession(userId, { currentNode: node.nextNode }, perfContext);
-    }
-
-    const terminalReason =
-      node.isTerminal === true
-        ? String(node.terminalReason || 'completed')
-        : node.type === 'end'
-          ? 'completed'
-          : null;
-    if (terminalReason) {
-      await conversationExportService.exportFinalizedConversation(
-        userId,
-        terminalReason,
-        {
-          flowId: flow.id,
-          flowVersion: flow.version,
-          reason: terminalReason,
-          lastNodeId: node.id,
-          requiresHuman: terminalReason === 'human_handoff' || terminalReason === 'fallback_handoff',
-        },
-        perfContext
-      );
-    }
-    if (config.exportInfoProvidedEvents && this._isInformationalResolutionNode(node) && !terminalReason) {
-      await conversationExportService.exportFinalizedConversation(
-        userId,
-        'info_provided',
-        {
-          flowId: flow.id,
-          flowVersion: flow.version,
-          reason: 'info_provided',
-          lastNodeId: node.id,
-          requiresHuman: false,
-        },
-        perfContext
-      );
-    }
-
-    const isHumanTerminal =
-      terminalReason === 'human_handoff' || terminalReason === 'fallback_handoff';
-
-    // Terminales de handoff humano: no resetear sesión en memoria (Fase 2 pausa en DB).
-    if (node.type === 'end' || (node.isTerminal === true && !isHumanTerminal)) {
-      await sessionService.resetSession(userId, perfContext);
-    }
-
-    return {
-      reply: node.message,
-      flowId: flow.id,
-      currentNodeId: node.id,
-      variables: currentVariables,
-      requiresHuman: isHumanTerminal,
-      terminalReason: terminalReason || null,
-    };
+    return processFlowNode(this, {
+      userId,
+      node,
+      compiled,
+      flow,
+      variables,
+      session,
+      lastInput,
+      flowMode,
+      perfContext,
+      options,
+    });
   }
 
   /**

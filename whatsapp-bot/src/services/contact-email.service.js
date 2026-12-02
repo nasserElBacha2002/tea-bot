@@ -83,7 +83,11 @@ export async function saveContactEmailForConversation(conversation, rawEmail, op
 
   const validation = validateContactEmail(rawEmail);
   if (!validation.valid) {
-    throw createHttpAppError('INVALID_CONTACT_EMAIL', validation.message, 400);
+    throw createHttpAppError(
+      'INVALID_CONTACT_EMAIL',
+      'message' in validation ? validation.message : 'Email inválido',
+      400,
+    );
   }
 
   const email = validation.normalized;

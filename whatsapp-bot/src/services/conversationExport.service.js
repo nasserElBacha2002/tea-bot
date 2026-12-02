@@ -309,7 +309,7 @@ class ConversationExportService {
           + ` outcome=${classified.outcome}`
           + ` sessionSource=${exportSessionSource}`
           + (trackingConflict ? ' trackingConflict=1' : '')
-          + (res.operation ? ` sheetOp=${res.operation}` : ''),
+          + ('operation' in res && res.operation ? ` sheetOp=${res.operation}` : ''),
         );
       }
 

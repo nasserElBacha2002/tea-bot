@@ -413,6 +413,19 @@ class ConversationSheetFormatterService {
     return [...HUMAN_COLUMNS];
   }
 
+  /**
+   * @param {{
+   *   session?: object,
+   *   finalStatus?: string,
+   *   context?: Record<string, any>,
+   *   nowIso?: string,
+   *   flow?: object | null,
+   *   contactEmail?: string | null,
+   *   conversationId?: string | null,
+   *   exportClassification?: object | null,
+   *   detalleConsulta?: string | null,
+   * }} input
+   */
   formatHumanRecord({
     session,
     finalStatus,

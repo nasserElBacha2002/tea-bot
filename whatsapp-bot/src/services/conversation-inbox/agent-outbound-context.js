@@ -80,7 +80,7 @@ export async function buildOwnedAgentOutboundContext(conversationId, actor) {
 }
 
 /**
- * @param {{ claimConversation: (conversationId: string, agentId: string, actor: null) => Promise<any> }} inbox
+ * @param {{ claimConversation: Function }} inbox
  * @param {string} conversationId
  * @param {string} agentId
  */

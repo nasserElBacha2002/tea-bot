@@ -3,6 +3,7 @@ import auditLogService from './audit-log.service.js';
 import { OUTCOMES, TRANSITION_TYPES } from './conversation-attention-transition-codes.js';
 
 /** Ya auditados en transacción por conversation-takeover.service (insertAuditLog). */
+/** @type {Set<string>} */
 const PERSIST_SKIPPED_TRANSITIONS = new Set([
   TRANSITION_TYPES.manualTakeover,
   TRANSITION_TYPES.manualReassign,

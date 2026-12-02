@@ -5,6 +5,7 @@ import { canTakeoverConversation } from '../../auth/roles.js';
 import { describeTakeoverAccess } from '../conversation-takeover.service.js';
 
 const ALLOWED_STATUS = new Set(['bot', 'waiting_human', 'assigned', 'closed', 'paused']);
+/** @type {Set<string>} */
 const ALLOWED_CHANNEL = new Set(CONVERSATION_CHANNELS);
 const ALLOWED_PROVIDER = new Set(['twilio', 'internal']);
 const ALLOWED_SORT = new Set([
@@ -16,7 +17,7 @@ const ALLOWED_SORT = new Set([
 export const HUMAN_REPLY_STATUSES = new Set(['waiting_human', 'assigned', 'paused']);
 
 /**
- * @param {Record<string, unknown>} [query]
+ * @param {Record<string, any>} [query]
  */
 export function parseListFilters(query = {}) {
   const filters = {
@@ -25,13 +26,13 @@ export function parseListFilters(query = {}) {
     sort: ALLOWED_SORT.has(query.sort) ? query.sort : 'last_message_at_desc',
   };
 
-  if (query.status && ALLOWED_STATUS.has(query.status)) {
+  if (query.status && ALLOWED_STATUS.has(String(query.status))) {
     filters.status = query.status;
   }
-  if (query.channel && ALLOWED_CHANNEL.has(query.channel)) {
+  if (query.channel && ALLOWED_CHANNEL.has(String(query.channel))) {
     filters.channel = query.channel;
   }
-  if (query.provider && ALLOWED_PROVIDER.has(query.provider)) {
+  if (query.provider && ALLOWED_PROVIDER.has(String(query.provider))) {
     filters.provider = query.provider;
   }
   if (query.search && String(query.search).trim()) {

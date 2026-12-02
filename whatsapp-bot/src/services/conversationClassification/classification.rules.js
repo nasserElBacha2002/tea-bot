@@ -166,6 +166,17 @@ export function matchNodePattern(nodeId, flowId = 'main-menu', flowVersion = nul
   return patches[0] || null;
 }
 
+/**
+ * @returns {{
+ *   modality?: string | null,
+ *   programType?: string | null,
+ *   programName?: string | null,
+ *   specificReason?: string | null,
+ *   responsibleArea?: string | null,
+ *   matchedNode: string | null,
+ *   matchedRule: string | null,
+ * }}
+ */
 export function accumulateNodeDimensions(visitedNodes, flowId, flowVersion) {
   const nodes = Array.isArray(visitedNodes) ? visitedNodes : [];
   /** @type {Record<string, unknown>} */

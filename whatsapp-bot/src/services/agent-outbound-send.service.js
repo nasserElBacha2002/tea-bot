@@ -32,6 +32,13 @@ import {
   twilioOutcomeFromError,
 } from './agent-outbound-send/helpers.js';
 import { deliverReservedMessage } from './agent-outbound-send/delivery.js';
+import {
+  findReservedOutbound,
+  guardUncertainOrConflict,
+  loadSuccessfulReplay,
+  persistReservedOutbound,
+  reserveOperation,
+} from './agent-outbound-send/reservation.js';
 
 export { OUTBOUND_DELIVERY_STATES } from './agent-outbound-send/constants.js';
 export {
@@ -199,7 +206,12 @@ class AgentOutboundSendService {
     };
   }
 
-  async sendTextOnly(ctx, { body, clientRequestId = null } = {}) {
+  /**
+   * @param {object} ctx
+   * @param {{ body?: string, clientRequestId?: string | null }} [input]
+   */
+  async sendTextOnly(ctx, input = {}) {
+    const { body, clientRequestId = null } = input;
     const trimmed = String(body || '').trim();
     if (!trimmed) throw appError('EMPTY_BODY', 'El mensaje no puede estar vacío', 400);
     const normalizedRequestId = normalizeClientRequestId(clientRequestId);
@@ -257,231 +269,23 @@ class AgentOutboundSendService {
   }
 
   async _guardUncertainOrConflict(ctx, clientRequestId, requestHash) {
-    const existing = await findAgentSendOperation(ctx.conversation.id, clientRequestId);
-    if (!existing) return;
-    if (!agentsMatch(existing.actorAgentId, ctx.actorAgentId)) {
-      throw appError('FORBIDDEN', 'No tenés permiso para reutilizar esta solicitud.', 403);
-    }
-    if (existing.requestHash !== requestHash) {
-      throw appError(
-        'IDEMPOTENCY_CONFLICT',
-        'Ese identificador de solicitud ya fue usado con otros datos.',
-        409,
-      );
-    }
-    const message = await loadMessageForClientRequest(ctx.conversation.id, clientRequestId);
-    if (!message) return;
-    const state = message.metadataJson?.outboundDelivery?.state;
-    if (state === OUTBOUND_DELIVERY_STATES.UNCERTAIN) {
-      throw appError(
-        'OUTBOUND_UNCERTAIN',
-        'El envío quedó en estado incierto. No se reintenta automáticamente.',
-        409,
-        { messageId: message.id },
-      );
-    }
+    return guardUncertainOrConflict(ctx, clientRequestId, requestHash);
   }
 
   async _loadSuccessfulReplay(ctx, clientRequestId, requestHash) {
-    const existing = await findAgentSendOperation(ctx.conversation.id, clientRequestId);
-    if (!existing) return null;
-    if (!agentsMatch(existing.actorAgentId, ctx.actorAgentId)) {
-      throw appError('FORBIDDEN', 'No tenés permiso para reutilizar esta solicitud.', 403);
-    }
-    if (existing.requestHash !== requestHash) {
-      throw appError(
-        'IDEMPOTENCY_CONFLICT',
-        'Ese identificador de solicitud ya fue usado con otros datos.',
-        409,
-      );
-    }
-    const message = await loadMessageForClientRequest(ctx.conversation.id, clientRequestId);
-    if (!message) return null;
-    const state = message.metadataJson?.outboundDelivery?.state;
-    if (state === OUTBOUND_DELIVERY_STATES.CONFIRMED || message.providerMessageId) {
-      const attachments = await attachmentRepository.findByMessageId(message.id);
-      return mapPublicResult(ctx.conversation, message, attachments);
-    }
-    return null;
+    return loadSuccessfulReplay(ctx, clientRequestId, requestHash);
   }
 
   async _findReservedOutbound(ctx, clientRequestId, requestHash) {
-    const existing = await findAgentSendOperation(ctx.conversation.id, clientRequestId);
-    if (!existing) return null;
-    if (!agentsMatch(existing.actorAgentId, ctx.actorAgentId)) {
-      throw appError('FORBIDDEN', 'No tenés permiso para reutilizar esta solicitud.', 403);
-    }
-    if (existing.requestHash !== requestHash) {
-      throw appError(
-        'IDEMPOTENCY_CONFLICT',
-        'Ese identificador de solicitud ya fue usado con otros datos.',
-        409,
-      );
-    }
-    const message = await loadMessageForClientRequest(ctx.conversation.id, clientRequestId);
-    if (!message) return null;
-    const state = message.metadataJson?.outboundDelivery?.state;
-    if (state === OUTBOUND_DELIVERY_STATES.CONFIRMED || message.providerMessageId) {
-      return null;
-    }
-    if (state === OUTBOUND_DELIVERY_STATES.UNCERTAIN) {
-      throw appError(
-        'OUTBOUND_UNCERTAIN',
-        'El envío quedó en estado incierto. No se reintenta automáticamente.',
-        409,
-        { messageId: message.id },
-      );
-    }
-    const attachments = await attachmentRepository.findByMessageId(message.id);
-    return {
-      message,
-      attachmentRow: attachments[0] || null,
-      conversation: ctx.conversation,
-      created: false,
-    };
+    return findReservedOutbound(ctx, clientRequestId, requestHash);
   }
 
   async _persistReservedOutbound(ctx, input) {
-    return withTransaction(async (transaction) => {
-      const reserved = await this._reserveOperation(ctx, input, { transaction });
-      if (reserved.replayMessage) return reserved.replayMessage;
-
-      const message = await conversationMessageRepository.createMessage({
-        conversationId: ctx.conversation.id,
-        direction: 'outbound',
-        senderType: 'agent',
-        body: input.trimmedBody,
-        provider: input.provider,
-        providerMessageId: null,
-        metadataJson: {
-          generatedBy: 'agent_inbox',
-          agentId: ctx.actorAgentId,
-          clientRequestId: input.clientRequestId,
-          batchClientRequestId: input.batchClientRequestId || undefined,
-          hasAttachment: Boolean(input.preparedAttachment),
-          outboundDelivery: {
-            state: OUTBOUND_DELIVERY_STATES.PENDING,
-            requestHash: input.requestHash,
-            includeBody: Boolean(input.includeBody && input.trimmedBody),
-          },
-        },
-      }, { transaction });
-
-      let attachmentRow = null;
-      if (input.preparedAttachment && input.stagedStorage) {
-        attachmentRow = await attachmentRepository.insertStored({
-          messageId: message.id,
-          conversationId: ctx.conversation.id,
-          mimeType: input.preparedAttachment.mimeType,
-          byteSize: input.preparedAttachment.byteSize,
-          originalName: input.preparedAttachment.originalName,
-          storageKey: input.stagedStorage.storageKey,
-          sha256: input.preparedAttachment.sha256,
-        }, { transaction });
-      }
-
-      const conversation = await ctx.touchConversationInTransaction(
-        ctx.conversation.id,
-        ctx,
-        { transaction },
-      );
-
-      return {
-        message,
-        attachmentRow,
-        conversation,
-        created: true,
-      };
-    });
+    return persistReservedOutbound(ctx, input);
   }
 
-  async _reserveOperation(ctx, input, { transaction } = {}) {
-    const existing = await findAgentSendOperation(
-      ctx.conversation.id,
-      input.clientRequestId,
-      { transaction },
-    );
-    if (existing) {
-      if (!agentsMatch(existing.actorAgentId, ctx.actorAgentId)) {
-        throw appError('FORBIDDEN', 'No tenés permiso para reutilizar esta solicitud.', 403);
-      }
-      if (existing.requestHash !== input.requestHash) {
-        throw appError(
-          'IDEMPOTENCY_CONFLICT',
-          'Ese identificador de solicitud ya fue usado con otros datos.',
-          409,
-        );
-      }
-      const message = await loadMessageForClientRequest(
-        ctx.conversation.id,
-        input.clientRequestId,
-        { transaction },
-      );
-      if (!message) {
-        throw appError('OUTBOUND_INCONSISTENT', 'Reserva sin mensaje persistido', 500);
-      }
-      const attachments = await attachmentRepository.findByMessageId(message.id, { transaction });
-      return {
-        replayMessage: {
-          message,
-          attachmentRow: attachments[0] || null,
-          conversation: ctx.conversation,
-          created: false,
-        },
-      };
-    }
-
-    try {
-      await insertAgentSendOperation({
-        conversationId: ctx.conversation.id,
-        clientRequestId: input.clientRequestId,
-        actorAgentId: ctx.actorAgentId,
-        requestHash: input.requestHash,
-      }, { transaction });
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
-      const raced = await findAgentSendOperation(
-        ctx.conversation.id,
-        input.clientRequestId,
-        { transaction },
-      );
-      if (!raced) {
-        throw appError(
-          'OUTBOUND_IN_PROGRESS',
-          'Otro envío con el mismo identificador está en curso.',
-          409,
-        );
-      }
-      if (!agentsMatch(raced.actorAgentId, ctx.actorAgentId)) {
-        throw appError('FORBIDDEN', 'No tenés permiso para reutilizar esta solicitud.', 403);
-      }
-      if (raced.requestHash !== input.requestHash) {
-        throw appError(
-          'IDEMPOTENCY_CONFLICT',
-          'Ese identificador de solicitud ya fue usado con otros datos.',
-          409,
-        );
-      }
-      const message = await loadMessageForClientRequest(
-        ctx.conversation.id,
-        input.clientRequestId,
-        { transaction },
-      );
-      if (!message) {
-        throw appError('OUTBOUND_IN_PROGRESS', 'Otro envío con el mismo identificador está en curso.', 409);
-      }
-      const attachments = await attachmentRepository.findByMessageId(message.id, { transaction });
-      return {
-        replayMessage: {
-          message,
-          attachmentRow: attachments[0] || null,
-          conversation: ctx.conversation,
-          created: false,
-        },
-      };
-    }
-
-    return { replayMessage: null };
+  async _reserveOperation(ctx, input, options = {}) {
+    return reserveOperation(ctx, input, options);
   }
 
   async _deliverReservedMessage(ctx, persisted, { trimmedBody }) {

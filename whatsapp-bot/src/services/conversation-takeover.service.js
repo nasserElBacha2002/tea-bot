@@ -743,7 +743,8 @@ function isUniqueViolation(error) {
   return error?.number === 2627 || error?.number === 2601;
 }
 
-async function findOperationRequestSql(conversationId, operation, clientRequestId, { transaction } = {}) {
+async function findOperationRequestSql(conversationId, operation, clientRequestId, options = {}) {
+  const { transaction } = options;
   return conversationOperationRequestRepository.find(
     conversationId,
     operation,
@@ -752,11 +753,13 @@ async function findOperationRequestSql(conversationId, operation, clientRequestI
   );
 }
 
-async function insertOperationRequestSql(entry, { transaction } = {}) {
+async function insertOperationRequestSql(entry, options = {}) {
+  const { transaction } = options;
   await conversationOperationRequestRepository.insert(entry, { transaction });
 }
 
-async function insertAuditLog(entry, { transaction } = {}) {
+async function insertAuditLog(entry, options = {}) {
+  const { transaction } = options;
   await auditLogRepository.insert(
     {
       actorUserId: entry.actorUserId || null,

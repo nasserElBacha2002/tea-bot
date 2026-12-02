@@ -56,6 +56,9 @@ class ConversationSearchService {
     }
   }
 
+  /**
+   * @param {{ q?: string, cursorContact?: string, cursorMessage?: string, conversationId?: string | null }} input
+   */
   parseCursors({ q, cursorContact, cursorMessage, conversationId = null }) {
     const contactCtx = { scope: 'contact', q, conversationId: null };
     const contact = cursorContact ? decodeSearchCursor(cursorContact, contactCtx) : null;
@@ -121,8 +124,8 @@ class ConversationSearchService {
     if (failures.length > 0) {
       throw failures[0].reason;
     }
-    const contacts = settled[0].value;
-    const messages = settled[1].value;
+    const contacts = settled[0].status === 'fulfilled' ? settled[0].value : { items: [], hasMore: false, nextCursor: null };
+    const messages = settled[1].status === 'fulfilled' ? settled[1].value : { items: [], hasMore: false, nextCursor: null };
 
     return {
       groups: groupsParsed.groups,
