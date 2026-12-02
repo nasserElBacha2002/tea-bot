@@ -109,12 +109,12 @@
         "from_glob": "whatsapp-bot/src/services/**",
         "to_pattern": "/db/",
         "imported_name": "query",
-        "rule": "services-must-not-import-db-query",
-        "severity": "medium",
+        "rule": "services-must-not-import-query",
+        "severity": "high",
         "confidence": "high",
         "status": "detected",
-        "blocking": false,
-        "note": "Informativo hasta DIN-553. No entra en never_baseline."
+        "blocking": true,
+        "note": "DIN-553: query() vive en repositories. El hallazgo no entra al baseline."
       },
       {
         "from_glob": "whatsapp-bot/src/repositories/**",

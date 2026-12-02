@@ -115,7 +115,9 @@ export class ConversationRetentionService {
       this.timer = null;
     }
     if (this.activeSweep) {
-      await this.activeSweep.catch(() => {});
+      await this.activeSweep.catch((error) => {
+        console.warn(`[ConversationRetention] sweep rejected during stop: ${error?.message || error}`);
+      });
     }
   }
 

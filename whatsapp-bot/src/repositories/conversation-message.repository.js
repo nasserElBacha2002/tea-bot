@@ -136,6 +136,85 @@ class ConversationMessageRepository {
     return mapRow(rows[0]);
   }
 
+  async findByClientRequestId(conversationId, clientRequestId, { transaction } = {}) {
+    const { rows } = await query(
+      `SELECT TOP (1) *
+       FROM dbo.conversation_messages
+       WHERE conversation_id = $1
+         AND ISJSON(metadata_json) = 1
+         AND JSON_VALUE(metadata_json, '$.clientRequestId') = $2
+       ORDER BY created_at DESC`,
+      [conversationId, clientRequestId],
+      { transaction },
+    );
+    return mapRow(rows[0]);
+  }
+
+  async expireStaleOutboundDispatchLeases(messageId) {
+    await query(
+      `UPDATE dbo.conversation_messages
+       SET metadata_json = JSON_MODIFY(
+         JSON_MODIFY(
+           JSON_MODIFY(
+             JSON_MODIFY(metadata_json, '$.outboundDelivery.state', 'uncertain'),
+             '$.outboundDelivery.dispatching', 'false'
+           ),
+           '$.outboundDelivery.error', 'dispatch_lease_expired'
+         ),
+         '$.outboundDelivery.dispatchLeaseUntil', NULL
+       )
+       WHERE id = $1
+         AND ISJSON(metadata_json) = 1
+         AND JSON_VALUE(metadata_json, '$.outboundDelivery.state') = 'pending'
+         AND JSON_VALUE(metadata_json, '$.outboundDelivery.dispatching') = 'true'
+         AND TRY_CONVERT(datetime2, JSON_VALUE(metadata_json, '$.outboundDelivery.dispatchLeaseUntil')) < SYSUTCDATETIME()`,
+      [messageId],
+    );
+  }
+
+  async tryAcquireOutboundDispatchLease(messageId, workerId, leaseUntil) {
+    const { rows } = await query(
+      `DECLARE @updated TABLE (id UNIQUEIDENTIFIER);
+       UPDATE dbo.conversation_messages
+       SET metadata_json = JSON_MODIFY(
+         JSON_MODIFY(
+           JSON_MODIFY(
+             JSON_MODIFY(
+               JSON_MODIFY(metadata_json, '$.outboundDelivery.dispatching', 'true'),
+               '$.outboundDelivery.dispatchWorkerId', $2
+             ),
+             '$.outboundDelivery.dispatchLeaseUntil', $3
+           ),
+           '$.outboundDelivery.dispatchAttempts',
+           COALESCE(TRY_CONVERT(int, JSON_VALUE(metadata_json, '$.outboundDelivery.dispatchAttempts')), 0) + 1
+         ),
+         '$.outboundDelivery.state',
+         CASE
+           WHEN JSON_VALUE(metadata_json, '$.outboundDelivery.state') = 'failed' THEN 'pending'
+           ELSE JSON_VALUE(metadata_json, '$.outboundDelivery.state')
+         END
+       )
+       OUTPUT INSERTED.id INTO @updated
+       WHERE id = $1
+         AND ISJSON(metadata_json) = 1
+         AND JSON_VALUE(metadata_json, '$.outboundDelivery.state') IN (N'pending', N'failed')
+         AND COALESCE(JSON_VALUE(metadata_json, '$.outboundDelivery.dispatching'), N'false') = N'false';
+       SELECT id FROM @updated;`,
+      [messageId, workerId, leaseUntil],
+    );
+    return Boolean(rows[0]?.id);
+  }
+
+  async updateProviderMessageAndMetadata(messageId, providerMessageId, metadataJson) {
+    await query(
+      `UPDATE dbo.conversation_messages
+       SET provider_message_id = COALESCE($2, provider_message_id),
+           metadata_json = $3
+       WHERE id = $1`,
+      [messageId, providerMessageId, serializeJson(metadataJson)],
+    );
+  }
+
   async listByConversationId(conversationId, options = {}) {
     const limit = Math.min(Math.max(Number(options.limit) || 100, 1), 500);
     const offset = Math.max(Number(options.offset) || 0, 0);

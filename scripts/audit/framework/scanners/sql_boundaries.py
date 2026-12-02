@@ -1,8 +1,8 @@
 """SQL ownership and template-interpolation risks.
 
-Controllers, routes and middleware owning SQL are findings. Services that call
-``query()`` stay informational until DIN-553 (the architecture rule carries
-that signal). Interpolation inside a SQL template is always reported.
+Controllers, routes and middleware owning SQL are findings. Services must not
+import ``query`` from db (DIN-553, architecture rule ``services-must-not-import-query``).
+Interpolation inside a SQL template is always reported.
 """
 
 from __future__ import annotations
@@ -135,7 +135,7 @@ def scan(texts: dict[str, str]) -> list[AuditFinding]:
             confidence="high",
             status="detected",
             title="Presencia de SQL por capa",
-            description="Archivos con SQL o query(), agrupados por capa. query() en services es informativo hasta DIN-553.",
+            description="Archivos con SQL o query(), agrupados por capa. Services no importan query() (DIN-553).",
             evidence={
                 "counts_by_layer": dict(sorted(by_layer.items())),
                 "executable_by_layer": dict(sorted(executable_by_layer.items())),

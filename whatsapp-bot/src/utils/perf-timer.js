@@ -58,8 +58,8 @@ export function logPerf(eventName, data = {}, options = {}) {
       ...data,
     };
     console.log(`[PERF] ${JSON.stringify(payload)}`);
-  } catch {
-    // Never break normal flow because of perf logging
+  } catch (error) {
+    console.warn(`[PERF] log failed: ${error?.message || error}`);
   }
 }
 

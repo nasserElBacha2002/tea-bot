@@ -1,4 +1,5 @@
-import { query, isConversationDbEnabled, withTransaction } from '../db/index.js';
+import { isConversationDbEnabled, withTransaction } from '../db/index.js';
+import auditLogRepository from '../repositories/audit-log.repository.js';
 
 function serializeJson(value) {
   if (value == null) return null;
@@ -21,53 +22,33 @@ class AuditLogService {
   }) {
     if (!this.isEnabled()) return;
     try {
-      const metadataJson = serializeJson({
-        ...(metadata || {}),
-        actor: metadata?.actor || (actorUserId ? 'user' : 'system_or_local_admin'),
-      });
-      const values = [
+      const entry = {
         actorUserId,
         entityType,
-        String(entityId),
+        entityId,
         action,
-        serializeJson(beforeJson),
-        serializeJson(afterJson),
-        metadataJson,
-      ];
+        beforeJson: serializeJson(beforeJson),
+        afterJson: serializeJson(afterJson),
+        metadataJson: serializeJson({
+          ...(metadata || {}),
+          actor: metadata?.actor || (actorUserId ? 'user' : 'system_or_local_admin'),
+        }),
+      };
       if (metadata?.providerMessageId) {
         await withTransaction(async (transaction) => {
-          const existing = await query(
-            `SELECT TOP (1) id
-             FROM dbo.audit_logs WITH (UPDLOCK, HOLDLOCK)
-             WHERE entity_type = $1
-               AND entity_id = $2
-               AND action = $3
-               AND ISJSON(metadata_json) = 1
-               AND JSON_VALUE(metadata_json, '$.providerMessageId') = $4`,
-            [entityType, String(entityId), action, String(metadata.providerMessageId)],
+          const existingId = await auditLogRepository.findIdByProviderMessageId(
+            entityType,
+            entityId,
+            action,
+            metadata.providerMessageId,
             { transaction },
           );
-          if (existing.rows[0]) return;
-          await query(
-            `INSERT INTO dbo.audit_logs (
-              actor_user_id, entity_type, entity_id, action,
-              before_json, after_json, metadata_json
-            )
-            VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-            values,
-            { transaction },
-          );
+          if (existingId) return;
+          await auditLogRepository.insert(entry, { transaction });
         });
         return;
       }
-      await query(
-        `INSERT INTO dbo.audit_logs (
-          actor_user_id, entity_type, entity_id, action,
-          before_json, after_json, metadata_json
-        )
-        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        values,
-      );
+      await auditLogRepository.insert(entry);
     } catch (err) {
       console.warn(`[AuditLog] No se pudo registrar ${action}: ${err.message}`);
     }

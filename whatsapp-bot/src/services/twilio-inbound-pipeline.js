@@ -64,8 +64,8 @@ export async function processCanonicalTwilioInbound(
     if (error?.code === 'INBOUND_LEASE_LOST') {
       try {
         await sessionService.resetSession(event.userId);
-      } catch {
-        /* la sesión en memoria no debe impedir que el dueño nuevo cierre el turno */
+      } catch (resetError) {
+        console.warn(`[inbound] session reset after lease loss failed: ${resetError?.message || resetError}`);
       }
     }
     throw error;

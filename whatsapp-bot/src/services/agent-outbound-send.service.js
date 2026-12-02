@@ -3,7 +3,8 @@ import conversationRepository from '../repositories/conversation.repository.js';
 import conversationMessageRepository from '../repositories/conversation-message.repository.js';
 import attachmentRepository from '../repositories/conversation-message-attachment.repository.js';
 import twilioWhatsAppService from './twilio-whatsapp.service.js';
-import { withTransaction, query } from '../db/index.js';
+import { withTransaction } from '../db/index.js';
+import conversationOperationRequestRepository from '../repositories/conversation-operation-request.repository.js';
 import { agentsMatch } from '../utils/agent-identity.js';
 import { mapConversationPublic, mapMessagePublic } from '../utils/conversation-inbox.mapper.js';
 import { notifyConversationMessageCreated } from '../realtime/conversation-live.notify.js';
@@ -64,33 +65,23 @@ export function hashAgentSendPayload({ body = '', attachmentSha256 = '' } = {}) 
 }
 
 async function findAgentSendOperation(conversationId, clientRequestId, { transaction } = {}) {
-  const { rows } = await query(
-    `SELECT TOP (1) actor_agent_id, request_hash
-     FROM dbo.conversation_operation_requests
-     WHERE conversation_id = $1 AND operation = $2 AND client_request_id = $3`,
-    [conversationId, AGENT_SEND_OPERATION, clientRequestId],
+  return conversationOperationRequestRepository.find(
+    conversationId,
+    AGENT_SEND_OPERATION,
+    clientRequestId,
     { transaction },
   );
-  const row = rows[0];
-  if (!row) return null;
-  return {
-    actorAgentId: row.actor_agent_id,
-    requestHash: row.request_hash,
-  };
 }
 
 async function insertAgentSendOperation(entry, { transaction } = {}) {
-  await query(
-    `INSERT INTO dbo.conversation_operation_requests (
-      conversation_id, operation, client_request_id, actor_agent_id, request_hash
-    ) VALUES ($1, $2, $3, $4, $5)`,
-    [
-      entry.conversationId,
-      AGENT_SEND_OPERATION,
-      entry.clientRequestId,
-      entry.actorAgentId,
-      entry.requestHash,
-    ],
+  await conversationOperationRequestRepository.insert(
+    {
+      conversationId: entry.conversationId,
+      operation: AGENT_SEND_OPERATION,
+      clientRequestId: entry.clientRequestId,
+      actorAgentId: entry.actorAgentId,
+      requestHash: entry.requestHash,
+    },
     { transaction },
   );
 }
@@ -106,25 +97,7 @@ function outboundDeliveryMeta(base, patch) {
 }
 
 async function expireStaleOutboundDispatchLeases(messageId) {
-  await query(
-    `UPDATE dbo.conversation_messages
-     SET metadata_json = JSON_MODIFY(
-       JSON_MODIFY(
-         JSON_MODIFY(
-           JSON_MODIFY(metadata_json, '$.outboundDelivery.state', 'uncertain'),
-           '$.outboundDelivery.dispatching', 'false'
-         ),
-         '$.outboundDelivery.error', 'dispatch_lease_expired'
-       ),
-       '$.outboundDelivery.dispatchLeaseUntil', NULL
-     )
-     WHERE id = $1
-       AND ISJSON(metadata_json) = 1
-       AND JSON_VALUE(metadata_json, '$.outboundDelivery.state') = 'pending'
-       AND JSON_VALUE(metadata_json, '$.outboundDelivery.dispatching') = 'true'
-       AND TRY_CONVERT(datetime2, JSON_VALUE(metadata_json, '$.outboundDelivery.dispatchLeaseUntil')) < SYSUTCDATETIME()`,
-    [messageId],
-  );
+  await conversationMessageRepository.expireStaleOutboundDispatchLeases(messageId);
 }
 
 /**
@@ -133,50 +106,19 @@ async function expireStaleOutboundDispatchLeases(messageId) {
 async function tryAcquireOutboundDispatchLease(messageId, workerId) {
   await expireStaleOutboundDispatchLeases(messageId);
   const leaseUntil = new Date(Date.now() + dispatchLeaseMs()).toISOString();
-  const { rows } = await query(
-    `DECLARE @updated TABLE (id UNIQUEIDENTIFIER);
-     UPDATE dbo.conversation_messages
-     SET metadata_json = JSON_MODIFY(
-       JSON_MODIFY(
-         JSON_MODIFY(
-           JSON_MODIFY(
-             JSON_MODIFY(metadata_json, '$.outboundDelivery.dispatching', 'true'),
-             '$.outboundDelivery.dispatchWorkerId', $2
-           ),
-           '$.outboundDelivery.dispatchLeaseUntil', $3
-         ),
-         '$.outboundDelivery.dispatchAttempts',
-         COALESCE(TRY_CONVERT(int, JSON_VALUE(metadata_json, '$.outboundDelivery.dispatchAttempts')), 0) + 1
-       ),
-       '$.outboundDelivery.state',
-       CASE
-         WHEN JSON_VALUE(metadata_json, '$.outboundDelivery.state') = 'failed' THEN 'pending'
-         ELSE JSON_VALUE(metadata_json, '$.outboundDelivery.state')
-       END
-     )
-     OUTPUT INSERTED.id INTO @updated
-     WHERE id = $1
-       AND ISJSON(metadata_json) = 1
-       AND JSON_VALUE(metadata_json, '$.outboundDelivery.state') IN (N'pending', N'failed')
-       AND COALESCE(JSON_VALUE(metadata_json, '$.outboundDelivery.dispatching'), N'false') = N'false';
-     SELECT id FROM @updated;`,
-  [messageId, workerId, leaseUntil],
+  return conversationMessageRepository.tryAcquireOutboundDispatchLease(
+    messageId,
+    workerId,
+    leaseUntil,
   );
-  return Boolean(rows[0]?.id);
 }
 
 async function loadMessageForClientRequest(conversationId, clientRequestId, { transaction } = {}) {
-  const { rows } = await query(
-    `SELECT TOP (1) *
-     FROM dbo.conversation_messages
-     WHERE conversation_id = $1
-       AND ISJSON(metadata_json) = 1
-       AND JSON_VALUE(metadata_json, '$.clientRequestId') = $2
-     ORDER BY created_at DESC`,
-    [conversationId, clientRequestId],
+  return conversationMessageRepository.findByClientRequestId(
+    conversationId,
+    clientRequestId,
     { transaction },
   );
-  return conversationMessageRepository.findById(rows[0]?.id, { transaction });
 }
 
 function mapPublicResult(conversation, message, attachments = []) {
@@ -783,8 +725,8 @@ class AgentOutboundSendService {
           state: OUTBOUND_DELIVERY_STATES.UNCERTAIN,
           error: finalizeError.message || 'finalize_failed',
         });
-      } catch {
-        // best effort: el mensaje queda pending si también falla el marcado uncertain
+      } catch (markError) {
+        console.warn(`[outbound] failed to mark uncertain: ${markError?.message || markError}`);
       }
       throw appError(
         'OUTBOUND_UNCERTAIN',
@@ -806,12 +748,10 @@ class AgentOutboundSendService {
       dispatchLeaseUntil: undefined,
       confirmedAt: state === OUTBOUND_DELIVERY_STATES.CONFIRMED ? new Date().toISOString() : undefined,
     });
-    await query(
-      `UPDATE dbo.conversation_messages
-       SET provider_message_id = COALESCE($2, provider_message_id),
-           metadata_json = $3
-       WHERE id = $1`,
-      [messageId, providerMessageId, JSON.stringify(metadata)],
+    await conversationMessageRepository.updateProviderMessageAndMetadata(
+      messageId,
+      providerMessageId,
+      metadata,
     );
     const linked = await conversationMessageRepository.findById(messageId);
     if (linked?.providerMessageId) {

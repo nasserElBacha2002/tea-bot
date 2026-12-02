@@ -1,7 +1,17 @@
 import { query, isConversationDbEnabled } from '../db/index.js';
-import { TRANSITION_TYPES } from '../services/conversation-attention-transition-codes.js';
 
-const ATTENTION_ACTIONS = new Set(Object.values(TRANSITION_TYPES));
+/** Valores persistidos en `audit_logs.action` (alineados a TRANSITION_TYPES). */
+const ATTENTION_ACTIONS = Object.freeze([
+  'bot_handoff',
+  'manual_takeover',
+  'manual_reassign',
+  'legacy_assign',
+  'return_to_bot',
+  'reopen',
+  'reentry',
+  'legacy_state_normalized',
+]);
+const RETURN_TO_BOT_ACTION = 'return_to_bot';
 
 function mapAttentionRow(row) {
   if (!row) return null;
@@ -48,6 +58,41 @@ class AuditLogRepository {
     return isConversationDbEnabled();
   }
 
+  async findIdByProviderMessageId(entityType, entityId, action, providerMessageId, { transaction } = {}) {
+    const { rows } = await query(
+      `SELECT TOP (1) id
+       FROM dbo.audit_logs WITH (UPDLOCK, HOLDLOCK)
+       WHERE entity_type = $1
+         AND entity_id = $2
+         AND action = $3
+         AND ISJSON(metadata_json) = 1
+         AND JSON_VALUE(metadata_json, '$.providerMessageId') = $4`,
+      [entityType, String(entityId), action, String(providerMessageId)],
+      { transaction },
+    );
+    return rows[0]?.id ?? null;
+  }
+
+  async insert(entry, { transaction } = {}) {
+    await query(
+      `INSERT INTO dbo.audit_logs (
+        actor_user_id, entity_type, entity_id, action,
+        before_json, after_json, metadata_json
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        entry.actorUserId ?? null,
+        entry.entityType,
+        String(entry.entityId),
+        entry.action,
+        entry.beforeJson,
+        entry.afterJson,
+        entry.metadataJson,
+      ],
+      { transaction },
+    );
+  }
+
   async listConversationAttentionTransitions(conversationId, { limit = 50, offset = 0 } = {}) {
     if (!this.isEnabled() || !conversationId) return [];
     const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 100);
@@ -78,7 +123,7 @@ class AuditLogRepository {
          AND created_at < $3
          AND ISJSON(metadata_json) = 1
          AND JSON_VALUE(metadata_json, '$.outcome') = N'confirmed'`,
-      [TRANSITION_TYPES.returnToBot, startUtc, endUtcExclusive],
+      [RETURN_TO_BOT_ACTION, startUtc, endUtcExclusive],
     );
     return Number(rows[0]?.total ?? 0);
   }

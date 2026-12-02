@@ -58,7 +58,7 @@ class DesignScannerTests(unittest.TestCase):
         self.assertGreater(scored, base)
         self.assertTrue(evidence["direct_sql"])
 
-    def test_service_query_import_is_informational(self):
+    def test_service_query_import_is_blocking(self):
         findings: list[AuditFinding] = []
         _architecture_findings(
             findings,
@@ -66,10 +66,10 @@ class DesignScannerTests(unittest.TestCase):
             "import { query, withTransaction } from '../db/index.js'\n",
             load_thresholds(),
         )
-        rules = [item for item in findings if item.subcategory == "services-must-not-import-db-query"]
+        rules = [item for item in findings if item.subcategory == "services-must-not-import-query"]
         self.assertEqual(len(rules), 1)
-        self.assertFalse(rules[0].blocking)
-        self.assertFalse(rules[0].evidence.get("never_baseline"))
+        self.assertTrue(rules[0].blocking)
+        self.assertTrue(rules[0].evidence.get("never_baseline"))
 
     def test_controller_db_import_is_blocking_and_never_baselined(self):
         findings: list[AuditFinding] = []

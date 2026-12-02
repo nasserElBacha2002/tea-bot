@@ -32,8 +32,8 @@ export async function runGracefulShutdown(signal = 'SIGTERM') {
     }
     try {
       await releaseSessionAppLock(RETENTION_SWEEP_LOCK_RESOURCE);
-    } catch {
-      /* ignore */
+    } catch (error) {
+      console.warn(`[Shutdown] release lock failed: ${error?.message || error}`);
     }
     await closeSessionAppLockPool();
     await closePool();

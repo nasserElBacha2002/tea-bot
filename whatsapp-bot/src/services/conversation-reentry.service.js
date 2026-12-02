@@ -7,7 +7,6 @@ import sessionService from './session.service.js';
 import flowLoader from '../utils/flow-loader.js';
 import {
   isConversationDbEnabled,
-  query,
   validateSqlServerEnv,
   withTransaction,
 } from '../db/index.js';
@@ -91,10 +90,7 @@ function parseFlowDocument(snapshotJson) {
  * Marca si la columna existe. Sin ella el cierre no escribe reentry_json.
  */
 export async function probeReentryColumn() {
-  const { rows } = await query(
-    `SELECT COL_LENGTH('dbo.conversations', 'reentry_json') AS column_length`,
-  );
-  const length = rows[0]?.column_length;
+  const length = await conversationRepository.getReentryColumnLength();
   const present = length != null && Number(length) !== 0;
   noteReentryColumn(present);
   if (!present) {

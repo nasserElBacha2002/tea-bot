@@ -172,19 +172,25 @@ class InboundMediaService {
         mimeType: effectiveMime,
       });
     } catch (error) {
-      await deleteInboundMediaObject(root, storageKey).catch(() => {});
+      await deleteInboundMediaObject(root, storageKey).catch((cleanupError) => {
+        console.warn(`[inbound-media] cleanup after commit failure: ${cleanupError?.message || cleanupError}`);
+      });
       return this._failWithRetry(row, 'store_commit_failed');
     }
 
     if (!stored || stored.status !== 'stored') {
-      await deleteInboundMediaObject(root, storageKey).catch(() => {});
+      await deleteInboundMediaObject(root, storageKey).catch((cleanupError) => {
+        console.warn(`[inbound-media] cleanup after uncommitted store: ${cleanupError?.message || cleanupError}`);
+      });
       return this._failWithRetry(row, 'store_commit_failed');
     }
 
     const verified = await verifyInboundMediaObject(root, storageKey).catch(() => false);
     if (!verified) {
       await attachmentRepository.markFailed(row.id, 'store_fs_verify_failed');
-      await deleteInboundMediaObject(root, storageKey).catch(() => {});
+      await deleteInboundMediaObject(root, storageKey).catch((cleanupError) => {
+        console.warn(`[inbound-media] cleanup after verify failure: ${cleanupError?.message || cleanupError}`);
+      });
       return attachmentRepository.findById(row.id);
     }
 

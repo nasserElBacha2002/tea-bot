@@ -41,9 +41,8 @@ INFRA_IMPORT_HINTS = (
     "fetch",
 )
 
-# SQL keywords plus a bare query( call. Tea Bot services such as
-# agent-outbound-send, conversation-takeover and audit-log call query()
-# directly and do not always spell the SQL verb in the same file.
+# SQL keywords plus a bare query( call. After DIN-553, services must not
+# import query(); repositories still own the executable SQL.
 # `(?<!\.)` avoids Map.delete() / router.delete() / .update() method calls.
 SQL_RE = re.compile(
     r"\b(SELECT|INSERT|MERGE)\b"
