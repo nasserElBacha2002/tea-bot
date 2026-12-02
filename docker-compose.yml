@@ -39,7 +39,7 @@ services:
     image: tea-frontend:local
     container_name: tea-frontend
     ports:
-      - "${FRONTEND_PORT:-8080}:80"
+      - "${FRONTEND_PORT:-8080}:8080"
     depends_on:
       whatsapp-bot:
         condition: service_healthy

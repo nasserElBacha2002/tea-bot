@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { query as defaultQuery, withTransaction } from '../db/index.js';
+import { withTransaction } from '../db/index.js';
+import inboundLeaseRepository from '../repositories/inbound-lease.repository.js';
 
 const storage = new AsyncLocalStorage();
 
@@ -27,20 +28,14 @@ export function withInboundLease(lease, fn) {
   );
 }
 
-export async function fenceInboundLease(transaction, dbQuery = defaultQuery) {
+export async function fenceInboundLease(transaction, dbQuery) {
   const lease = currentInboundLease();
   if (!lease) return { owned: true, skipped: true };
-  const { rows } = await dbQuery(
-    `UPDATE dbo.provider_webhook_events
-     SET updated_at = SYSUTCDATETIME()
-     OUTPUT INSERTED.id
-     WHERE id = $1
-       AND status = N'PROCESSING'
-       AND attempts = $2`,
-    [lease.id, lease.attempts],
-    { transaction },
-  );
-  if (!rows[0]) throw new InboundLeaseLostError();
+  const row = await inboundLeaseRepository.fenceProcessingEvent(lease, {
+    transaction,
+    query: dbQuery,
+  });
+  if (!row) throw new InboundLeaseLostError();
   return { owned: true, skipped: false };
 }
 

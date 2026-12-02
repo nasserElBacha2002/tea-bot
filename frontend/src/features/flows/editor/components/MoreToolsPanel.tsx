@@ -66,8 +66,8 @@ export const MoreToolsPanel: React.FC<MoreToolsPanelProps> = ({
         setIntroOpen(true);
         return;
       }
-    } catch {
-      /* ignore storage errors */
+    } catch (error) {
+      console.warn('[MoreTools] localStorage read failed', error);
     }
     setMapOpen(true);
   };
@@ -75,8 +75,8 @@ export const MoreToolsPanel: React.FC<MoreToolsPanelProps> = ({
   const handleIntroContinue = () => {
     try {
       localStorage.setItem(MAP_INTRO_STORAGE_KEY, '1');
-    } catch {
-      /* ignore */
+    } catch (error) {
+      console.warn('[MoreTools] localStorage write failed', error);
     }
     setIntroOpen(false);
     setMapOpen(true);

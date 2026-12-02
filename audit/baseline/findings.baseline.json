@@ -1,28 +1,8 @@
 {
-  "run_id": "20261126T224955Z",
-  "generated_at": "2026-11-26T22:50:36.701686+00:00",
-  "finding_count": 326,
+  "run_id": "20261202T134635Z",
+  "generated_at": "2026-12-02T13:47:20.609087+00:00",
+  "finding_count": 323,
   "findings": [
-    {
-      "id": "3cf1b8c98fc8",
-      "category": "architecture",
-      "subcategory": "services-must-not-import-db-query",
-      "severity": "medium",
-      "confidence": "high",
-      "status": "detected",
-      "title": "services-must-not-import-db-query",
-      "description": "Import '../db/index.js' cruza el límite services-must-not-import-db-query.",
-      "file": "whatsapp-bot/src/services/agent-outbound-send.service.js",
-      "line": null,
-      "evidence": {
-        "import": "../db/index.js",
-        "imported_name": "query",
-        "rule": "services-must-not-import-db-query",
-        "never_baseline": false
-      },
-      "recommendation": "Respetar controllers → services → repositories.",
-      "blocking": false
-    },
     {
       "id": "c9cb3a06985d",
       "category": "architecture",
@@ -31,14 +11,14 @@
       "confidence": "high",
       "status": "suspected",
       "title": "Candidato a god class: agent-outbound-send.service.js",
-      "description": "agent-outbound-send.service.js puntúa 18 (MEDIUM). LOC>600 (+2); methods>20 (+3); internal_imports>8 (+2); ramas>100 (+3); sql_fuera_de_repository (+3); integraciones=twilio,redis (+2); dominios=5 (+3)",
+      "description": "agent-outbound-send.service.js puntúa 17 (MEDIUM). LOC>600 (+2); methods>20 (+3); internal_imports>8 (+2); ramas>60 (+2); sql_fuera_de_repository (+3); integraciones=twilio,redis (+2); dominios=5 (+3)",
       "file": "whatsapp-bot/src/services/agent-outbound-send.service.js",
       "line": null,
       "evidence": {
-        "loc": 878,
+        "loc": 818,
         "methods": 29,
         "constructor_deps": 0,
-        "internal_imports": 10,
+        "internal_imports": 11,
         "infra_imports": 2,
         "domains": [
           "conversation",
@@ -47,46 +27,26 @@
           "media",
           "session"
         ],
-        "branches": 101,
+        "branches": 64,
         "direct_sql": true,
         "external_integrations": [
           "twilio",
           "redis"
         ],
         "control_flow_density_proxy": 7,
-        "score": 18,
+        "score": 17,
         "band": "MEDIUM",
         "reasons": [
           "LOC>600 (+2)",
           "methods>20 (+3)",
           "internal_imports>8 (+2)",
-          "ramas>100 (+3)",
+          "ramas>60 (+2)",
           "sql_fuera_de_repository (+3)",
           "integraciones=twilio,redis (+2)",
           "dominios=5 (+3)"
         ]
       },
       "recommendation": "Separar por responsabilidad si el puntaje sube. Es una heurística.",
-      "blocking": false
-    },
-    {
-      "id": "9414bb5373ec",
-      "category": "architecture",
-      "subcategory": "services-must-not-import-db-query",
-      "severity": "medium",
-      "confidence": "high",
-      "status": "detected",
-      "title": "services-must-not-import-db-query",
-      "description": "Import '../db/index.js' cruza el límite services-must-not-import-db-query.",
-      "file": "whatsapp-bot/src/services/audit-log.service.js",
-      "line": null,
-      "evidence": {
-        "import": "../db/index.js",
-        "imported_name": "query",
-        "rule": "services-must-not-import-db-query",
-        "never_baseline": false
-      },
-      "recommendation": "Respetar controllers → services → repositories.",
       "blocking": false
     },
     {
@@ -101,10 +61,10 @@
       "file": "whatsapp-bot/src/services/conversation-inbox.service.js",
       "line": null,
       "evidence": {
-        "loc": 820,
-        "methods": 30,
+        "loc": 896,
+        "methods": 31,
         "constructor_deps": 0,
-        "internal_imports": 25,
+        "internal_imports": 27,
         "infra_imports": 1,
         "domains": [
           "conversation",
@@ -115,7 +75,7 @@
           "media",
           "session"
         ],
-        "branches": 81,
+        "branches": 67,
         "direct_sql": false,
         "external_integrations": [
           "twilio"
@@ -136,41 +96,21 @@
       "blocking": false
     },
     {
-      "id": "6870b20c2a52",
-      "category": "architecture",
-      "subcategory": "services-must-not-import-db-query",
-      "severity": "medium",
-      "confidence": "high",
-      "status": "detected",
-      "title": "services-must-not-import-db-query",
-      "description": "Import '../db/index.js' cruza el límite services-must-not-import-db-query.",
-      "file": "whatsapp-bot/src/services/conversation-reentry.service.js",
-      "line": null,
-      "evidence": {
-        "import": "../db/index.js",
-        "imported_name": "query",
-        "rule": "services-must-not-import-db-query",
-        "never_baseline": false
-      },
-      "recommendation": "Respetar controllers → services → repositories.",
-      "blocking": false
-    },
-    {
       "id": "da98d96d21c5",
       "category": "architecture",
       "subcategory": "god-class",
-      "severity": "medium",
+      "severity": "low",
       "confidence": "medium",
       "status": "suspected",
       "title": "Candidato a god class: conversation-reentry.service.js",
-      "description": "conversation-reentry.service.js puntúa 15 (MEDIUM). methods>20 (+3); internal_imports>8 (+2); ramas>60 (+2); sql_fuera_de_repository (+3); integraciones=twilio (+2); dominios=6 (+3)",
+      "description": "conversation-reentry.service.js puntúa 12 (WATCH). LOC>600 (+2); methods>20 (+3); internal_imports>8 (+2); integraciones=twilio (+2); dominios=6 (+3)",
       "file": "whatsapp-bot/src/services/conversation-reentry.service.js",
       "line": null,
       "evidence": {
-        "loc": 565,
-        "methods": 21,
+        "loc": 630,
+        "methods": 22,
         "constructor_deps": 1,
-        "internal_imports": 14,
+        "internal_imports": 15,
         "infra_imports": 0,
         "domains": [
           "conversation",
@@ -180,19 +120,18 @@
           "session",
           "monitoring"
         ],
-        "branches": 90,
-        "direct_sql": true,
+        "branches": 56,
+        "direct_sql": false,
         "external_integrations": [
           "twilio"
         ],
-        "control_flow_density_proxy": 5,
-        "score": 15,
-        "band": "MEDIUM",
+        "control_flow_density_proxy": 2,
+        "score": 12,
+        "band": "WATCH",
         "reasons": [
+          "LOC>600 (+2)",
           "methods>20 (+3)",
           "internal_imports>8 (+2)",
-          "ramas>60 (+2)",
-          "sql_fuera_de_repository (+3)",
           "integraciones=twilio (+2)",
           "dominios=6 (+3)"
         ]
@@ -201,41 +140,21 @@
       "blocking": false
     },
     {
-      "id": "347f64f38807",
-      "category": "architecture",
-      "subcategory": "services-must-not-import-db-query",
-      "severity": "medium",
-      "confidence": "high",
-      "status": "detected",
-      "title": "services-must-not-import-db-query",
-      "description": "Import '../db/index.js' cruza el límite services-must-not-import-db-query.",
-      "file": "whatsapp-bot/src/services/conversation-takeover.service.js",
-      "line": null,
-      "evidence": {
-        "import": "../db/index.js",
-        "imported_name": "query",
-        "rule": "services-must-not-import-db-query",
-        "never_baseline": false
-      },
-      "recommendation": "Respetar controllers → services → repositories.",
-      "blocking": false
-    },
-    {
       "id": "706222156ed7",
       "category": "architecture",
       "subcategory": "god-class",
-      "severity": "medium",
+      "severity": "low",
       "confidence": "medium",
       "status": "suspected",
       "title": "Candidato a god class: conversation-takeover.service.js",
-      "description": "conversation-takeover.service.js puntúa 15 (MEDIUM). LOC>600 (+2); methods>20 (+3); internal_imports>8 (+2); ramas>60 (+2); sql_fuera_de_repository (+3); dominios=5 (+3)",
+      "description": "conversation-takeover.service.js puntúa 13 (WATCH). LOC>600 (+2); methods>20 (+3); internal_imports>8 (+2); sql_fuera_de_repository (+3); dominios=5 (+3)",
       "file": "whatsapp-bot/src/services/conversation-takeover.service.js",
       "line": null,
       "evidence": {
-        "loc": 664,
-        "methods": 23,
+        "loc": 785,
+        "methods": 27,
         "constructor_deps": 1,
-        "internal_imports": 12,
+        "internal_imports": 15,
         "infra_imports": 0,
         "domains": [
           "conversation",
@@ -244,17 +163,16 @@
           "auth",
           "session"
         ],
-        "branches": 82,
+        "branches": 49,
         "direct_sql": true,
         "external_integrations": [],
-        "control_flow_density_proxy": 5,
-        "score": 15,
-        "band": "MEDIUM",
+        "control_flow_density_proxy": 1,
+        "score": 13,
+        "band": "WATCH",
         "reasons": [
           "LOC>600 (+2)",
           "methods>20 (+3)",
           "internal_imports>8 (+2)",
-          "ramas>60 (+2)",
           "sql_fuera_de_repository (+3)",
           "dominios=5 (+3)"
         ]
@@ -287,12 +205,12 @@
           "session",
           "monitoring"
         ],
-        "branches": 40,
+        "branches": 21,
         "direct_sql": false,
         "external_integrations": [
           "twilio"
         ],
-        "control_flow_density_proxy": 1,
+        "control_flow_density_proxy": 0,
         "score": 10,
         "band": "WATCH",
         "reasons": [
@@ -317,7 +235,7 @@
       "file": "whatsapp-bot/src/services/conversationSheetFormatter.service.js",
       "line": null,
       "evidence": {
-        "loc": 490,
+        "loc": 492,
         "methods": 27,
         "constructor_deps": 0,
         "internal_imports": 2,
@@ -331,7 +249,7 @@
           "classification",
           "session"
         ],
-        "branches": 78,
+        "branches": 64,
         "direct_sql": false,
         "external_integrations": [
           "twilio"
@@ -357,7 +275,7 @@
       "confidence": "medium",
       "status": "suspected",
       "title": "Candidato a god class: flow-engine.service.js",
-      "description": "flow-engine.service.js puntúa 13 (WATCH). LOC>600 (+2); internal_imports>8 (+2); ramas>100 (+3); sql_fuera_de_repository (+3); dominios=4 (+3)",
+      "description": "flow-engine.service.js puntúa 10 (WATCH). LOC>600 (+2); internal_imports>8 (+2); sql_fuera_de_repository (+3); dominios=4 (+3)",
       "file": "whatsapp-bot/src/services/flow-engine.service.js",
       "line": null,
       "evidence": {
@@ -372,16 +290,15 @@
           "handoff",
           "session"
         ],
-        "branches": 118,
+        "branches": 59,
         "direct_sql": true,
         "external_integrations": [],
-        "control_flow_density_proxy": 3,
-        "score": 13,
+        "control_flow_density_proxy": 2,
+        "score": 10,
         "band": "WATCH",
         "reasons": [
           "LOC>600 (+2)",
           "internal_imports>8 (+2)",
-          "ramas>100 (+3)",
           "sql_fuera_de_repository (+3)",
           "dominios=4 (+3)"
         ]
@@ -451,7 +368,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: (arrow)=89@12.",
+      "description": "1 funciones con más de 80 líneas: (arrow)=108@22.",
       "file": "frontend/src/features/conversations/components/ContactNameEditor.tsx",
       "line": null,
       "evidence": {
@@ -460,10 +377,37 @@
           {
             "file": "frontend/src/features/conversations/components/ContactNameEditor.tsx",
             "name": "(arrow)",
-            "line": 12,
+            "line": 22,
             "rule": "max-lines-per-function",
-            "message": "Arrow function has too many lines (89). Maximum allowed is 80.",
-            "lines": 89
+            "message": "Arrow function has too many lines (108). Maximum allowed is 80.",
+            "lines": 108
+          }
+        ]
+      },
+      "recommendation": "Partir la función si mezcla decisiones. El gate mira el conteo por archivo.",
+      "blocking": false
+    },
+    {
+      "id": "4971e8ea46c2",
+      "category": "complexity",
+      "subcategory": "max-lines-per-function",
+      "severity": "low",
+      "confidence": "high",
+      "status": "detected",
+      "title": "Funciones largas",
+      "description": "1 funciones con más de 80 líneas: (arrow)=88@25.",
+      "file": "frontend/src/features/conversations/components/ConversationAttentionHistory.tsx",
+      "line": null,
+      "evidence": {
+        "count": 1,
+        "functions": [
+          {
+            "file": "frontend/src/features/conversations/components/ConversationAttentionHistory.tsx",
+            "name": "(arrow)",
+            "line": 25,
+            "rule": "max-lines-per-function",
+            "message": "Arrow function has too many lines (88). Maximum allowed is 80.",
+            "lines": 88
           }
         ]
       },
@@ -536,9 +480,9 @@
       "file": "frontend/src/features/conversations/components/ConversationComposer.tsx",
       "line": null,
       "evidence": {
-        "loc": 473,
-        "cyclomatic": 86,
-        "functions": 8
+        "loc": 456,
+        "cyclomatic": 82,
+        "functions": 7
       },
       "recommendation": "Partir el módulo solo si mezcla responsabilidades.",
       "blocking": false
@@ -551,7 +495,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones con complejidad alta",
-      "description": "1 funciones con CC ≥ 25: (arrow)=39@115.",
+      "description": "1 funciones con CC ≥ 25: (arrow)=40@116.",
       "file": "frontend/src/features/conversations/components/ConversationDetail.tsx",
       "line": null,
       "evidence": {
@@ -560,10 +504,10 @@
           {
             "file": "frontend/src/features/conversations/components/ConversationDetail.tsx",
             "name": "(arrow)",
-            "line": 115,
+            "line": 116,
             "rule": "complexity",
-            "message": "Arrow function has a complexity of 39. Maximum allowed is 24.",
-            "complexity": 39
+            "message": "Arrow function has a complexity of 40. Maximum allowed is 24.",
+            "complexity": 40
           }
         ]
       },
@@ -578,7 +522,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: (arrow)=389@78.",
+      "description": "1 funciones con más de 80 líneas: (arrow)=394@79.",
       "file": "frontend/src/features/conversations/components/ConversationDetail.tsx",
       "line": null,
       "evidence": {
@@ -587,10 +531,10 @@
           {
             "file": "frontend/src/features/conversations/components/ConversationDetail.tsx",
             "name": "(arrow)",
-            "line": 78,
+            "line": 79,
             "rule": "max-lines-per-function",
-            "message": "Arrow function has too many lines (389). Maximum allowed is 80.",
-            "lines": 389
+            "message": "Arrow function has too many lines (394). Maximum allowed is 80.",
+            "lines": 394
           }
         ]
       },
@@ -605,7 +549,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: (arrow)=102@52.",
+      "description": "1 funciones con más de 80 líneas: (arrow)=116@54.",
       "file": "frontend/src/features/conversations/components/ConversationFilters.tsx",
       "line": null,
       "evidence": {
@@ -614,10 +558,10 @@
           {
             "file": "frontend/src/features/conversations/components/ConversationFilters.tsx",
             "name": "(arrow)",
-            "line": 52,
+            "line": 54,
             "rule": "max-lines-per-function",
-            "message": "Arrow function has too many lines (102). Maximum allowed is 80.",
-            "lines": 102
+            "message": "Arrow function has too many lines (116). Maximum allowed is 80.",
+            "lines": 116
           }
         ]
       },
@@ -632,7 +576,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: (arrow)=137@32.",
+      "description": "1 funciones con más de 80 líneas: (arrow)=140@32.",
       "file": "frontend/src/features/conversations/components/ConversationGlobalSearchResults.tsx",
       "line": null,
       "evidence": {
@@ -643,8 +587,8 @@
             "name": "(arrow)",
             "line": 32,
             "rule": "max-lines-per-function",
-            "message": "Arrow function has too many lines (137). Maximum allowed is 80.",
-            "lines": 137
+            "message": "Arrow function has too many lines (140). Maximum allowed is 80.",
+            "lines": 140
           }
         ]
       },
@@ -659,7 +603,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: (arrow)=202@31.",
+      "description": "1 funciones con más de 80 líneas: (arrow)=206@32.",
       "file": "frontend/src/features/conversations/components/ConversationIntraSearchBar.tsx",
       "line": null,
       "evidence": {
@@ -668,10 +612,10 @@
           {
             "file": "frontend/src/features/conversations/components/ConversationIntraSearchBar.tsx",
             "name": "(arrow)",
-            "line": 31,
+            "line": 32,
             "rule": "max-lines-per-function",
-            "message": "Arrow function has too many lines (202). Maximum allowed is 80.",
-            "lines": 202
+            "message": "Arrow function has too many lines (206). Maximum allowed is 80.",
+            "lines": 206
           }
         ]
       },
@@ -740,7 +684,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones con complejidad alta",
-      "description": "1 funciones con CC ≥ 25: (arrow)=26@378.",
+      "description": "1 funciones con CC ≥ 25: (arrow)=26@390.",
       "file": "frontend/src/features/conversations/components/ConversationMessageTimeline.tsx",
       "line": null,
       "evidence": {
@@ -749,7 +693,7 @@
           {
             "file": "frontend/src/features/conversations/components/ConversationMessageTimeline.tsx",
             "name": "(arrow)",
-            "line": 378,
+            "line": 390,
             "rule": "complexity",
             "message": "Arrow function has a complexity of 26. Maximum allowed is 24.",
             "complexity": 26
@@ -767,7 +711,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "2 funciones con más de 80 líneas: (arrow)=380@79, (arrow)=81@354.",
+      "description": "2 funciones con más de 80 líneas: (arrow)=378@93, (arrow)=81@366.",
       "file": "frontend/src/features/conversations/components/ConversationMessageTimeline.tsx",
       "line": null,
       "evidence": {
@@ -776,15 +720,15 @@
           {
             "file": "frontend/src/features/conversations/components/ConversationMessageTimeline.tsx",
             "name": "(arrow)",
-            "line": 79,
+            "line": 93,
             "rule": "max-lines-per-function",
-            "message": "Arrow function has too many lines (380). Maximum allowed is 80.",
-            "lines": 380
+            "message": "Arrow function has too many lines (378). Maximum allowed is 80.",
+            "lines": 378
           },
           {
             "file": "frontend/src/features/conversations/components/ConversationMessageTimeline.tsx",
             "name": "(arrow)",
-            "line": 354,
+            "line": 366,
             "rule": "max-lines-per-function",
             "message": "Arrow function has too many lines (81). Maximum allowed is 80.",
             "lines": 81
@@ -806,9 +750,9 @@
       "file": "frontend/src/features/conversations/components/ConversationMessageTimeline.tsx",
       "line": null,
       "evidence": {
-        "loc": 458,
+        "loc": 470,
         "cyclomatic": 100,
-        "functions": 2
+        "functions": 3
       },
       "recommendation": "Partir el módulo solo si mezcla responsabilidades.",
       "blocking": false
@@ -821,7 +765,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: ConversationLiveProvider=108@15.",
+      "description": "1 funciones con más de 80 líneas: ConversationLiveProvider=110@15.",
       "file": "frontend/src/features/conversations/context/ConversationLiveProvider.tsx",
       "line": null,
       "evidence": {
@@ -832,8 +776,8 @@
             "name": "ConversationLiveProvider",
             "line": 15,
             "rule": "max-lines-per-function",
-            "message": "Function 'ConversationLiveProvider' has too many lines (108). Maximum allowed is 80.",
-            "lines": 108
+            "message": "Function 'ConversationLiveProvider' has too many lines (110). Maximum allowed is 80.",
+            "lines": 110
           }
         ]
       },
@@ -991,7 +935,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones con complejidad alta",
-      "description": "1 funciones con CC ≥ 25: (arrow)=56@40.",
+      "description": "1 funciones con CC ≥ 25: (arrow)=54@40.",
       "file": "frontend/src/features/conversations/pages/ConversationsPage.tsx",
       "line": null,
       "evidence": {
@@ -1002,8 +946,8 @@
             "name": "(arrow)",
             "line": 40,
             "rule": "complexity",
-            "message": "Arrow function has a complexity of 56. Maximum allowed is 24.",
-            "complexity": 56
+            "message": "Arrow function has a complexity of 54. Maximum allowed is 24.",
+            "complexity": 54
           }
         ]
       },
@@ -1022,7 +966,7 @@
       "file": "frontend/src/features/conversations/pages/ConversationsPage.tsx",
       "line": null,
       "evidence": {
-        "loc": 729,
+        "loc": 726,
         "cyclomatic": 96,
         "functions": 7
       },
@@ -1037,7 +981,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: (arrow)=690@40.",
+      "description": "1 funciones con más de 80 líneas: (arrow)=687@40.",
       "file": "frontend/src/features/conversations/pages/ConversationsPage.tsx",
       "line": null,
       "evidence": {
@@ -1048,8 +992,8 @@
             "name": "(arrow)",
             "line": 40,
             "rule": "max-lines-per-function",
-            "message": "Arrow function has too many lines (690). Maximum allowed is 80.",
-            "lines": 690
+            "message": "Arrow function has too many lines (687). Maximum allowed is 80.",
+            "lines": 687
           }
         ]
       },
@@ -2098,7 +2042,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones con complejidad alta",
-      "description": "1 funciones con CC ≥ 25: (arrow)=120@88.",
+      "description": "1 funciones con CC ≥ 25: (arrow)=148@111.",
       "file": "frontend/src/features/monitoring/pages/MonitoringPage.tsx",
       "line": null,
       "evidence": {
@@ -2107,10 +2051,10 @@
           {
             "file": "frontend/src/features/monitoring/pages/MonitoringPage.tsx",
             "name": "(arrow)",
-            "line": 88,
+            "line": 111,
             "rule": "complexity",
-            "message": "Arrow function has a complexity of 120. Maximum allowed is 24.",
-            "complexity": 120
+            "message": "Arrow function has a complexity of 148. Maximum allowed is 24.",
+            "complexity": 148
           }
         ]
       },
@@ -2129,8 +2073,8 @@
       "file": "frontend/src/features/monitoring/pages/MonitoringPage.tsx",
       "line": null,
       "evidence": {
-        "loc": 507,
-        "cyclomatic": 112,
+        "loc": 578,
+        "cyclomatic": 125,
         "functions": 8
       },
       "recommendation": "Partir el módulo solo si mezcla responsabilidades.",
@@ -2144,7 +2088,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: (arrow)=420@88.",
+      "description": "1 funciones con más de 80 líneas: (arrow)=468@111.",
       "file": "frontend/src/features/monitoring/pages/MonitoringPage.tsx",
       "line": null,
       "evidence": {
@@ -2153,10 +2097,10 @@
           {
             "file": "frontend/src/features/monitoring/pages/MonitoringPage.tsx",
             "name": "(arrow)",
-            "line": 88,
+            "line": 111,
             "rule": "max-lines-per-function",
-            "message": "Arrow function has too many lines (420). Maximum allowed is 80.",
-            "lines": 420
+            "message": "Arrow function has too many lines (468). Maximum allowed is 80.",
+            "lines": 468
           }
         ]
       },
@@ -2198,27 +2142,19 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones con complejidad alta",
-      "description": "2 funciones con CC ≥ 25: assessTwilioSignatureReadiness=27@140, (arrow)=30@334.",
+      "description": "1 funciones con CC ≥ 25: assessTwilioSignatureReadiness=27@143.",
       "file": "whatsapp-bot/src/config.js",
       "line": null,
       "evidence": {
-        "count": 2,
+        "count": 1,
         "functions": [
           {
             "file": "whatsapp-bot/src/config.js",
             "name": "assessTwilioSignatureReadiness",
-            "line": 140,
+            "line": 143,
             "rule": "complexity",
             "message": "Function 'assessTwilioSignatureReadiness' has a complexity of 27. Maximum allowed is 24.",
             "complexity": 27
-          },
-          {
-            "file": "whatsapp-bot/src/config.js",
-            "name": "(arrow)",
-            "line": 334,
-            "rule": "complexity",
-            "message": "Arrow function has a complexity of 30. Maximum allowed is 24.",
-            "complexity": 30
           }
         ]
       },
@@ -2233,7 +2169,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: (arrow)=144@334.",
+      "description": "1 funciones con más de 80 líneas: (arrow)=107@343.",
       "file": "whatsapp-bot/src/config.js",
       "line": null,
       "evidence": {
@@ -2242,10 +2178,10 @@
           {
             "file": "whatsapp-bot/src/config.js",
             "name": "(arrow)",
-            "line": 334,
+            "line": 343,
             "rule": "max-lines-per-function",
-            "message": "Arrow function has too many lines (144). Maximum allowed is 80.",
-            "lines": 144
+            "message": "Arrow function has too many lines (107). Maximum allowed is 80.",
+            "lines": 107
           }
         ]
       },
@@ -2264,8 +2200,8 @@
       "file": "whatsapp-bot/src/config.js",
       "line": null,
       "evidence": {
-        "loc": 479,
-        "cyclomatic": 124,
+        "loc": 451,
+        "cyclomatic": 119,
         "functions": 11
       },
       "recommendation": "Partir el módulo solo si mezcla responsabilidades.",
@@ -2387,7 +2323,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: runMigrations=86@93.",
+      "description": "1 funciones con más de 80 líneas: runMigrations=86@110.",
       "file": "whatsapp-bot/src/db/migration-runner.js",
       "line": null,
       "evidence": {
@@ -2396,7 +2332,7 @@
           {
             "file": "whatsapp-bot/src/db/migration-runner.js",
             "name": "runMigrations",
-            "line": 93,
+            "line": 110,
             "rule": "max-lines-per-function",
             "message": "Async function 'runMigrations' has too many lines (86). Maximum allowed is 80.",
             "lines": 86
@@ -2481,6 +2417,60 @@
             "rule": "complexity",
             "message": "Function 'parseMonitoringMetricsQuery' has a complexity of 31. Maximum allowed is 24.",
             "complexity": 31
+          }
+        ]
+      },
+      "recommendation": "Partir la función si mezcla decisiones. El gate mira el conteo por archivo.",
+      "blocking": false
+    },
+    {
+      "id": "84fcb59ab9b6",
+      "category": "complexity",
+      "subcategory": "max-lines-per-function",
+      "severity": "low",
+      "confidence": "high",
+      "status": "detected",
+      "title": "Funciones largas",
+      "description": "1 funciones con más de 80 líneas: getConversationClosurePeriodStats=85@302.",
+      "file": "whatsapp-bot/src/monitoring/monitoring-metrics.repository.js",
+      "line": null,
+      "evidence": {
+        "count": 1,
+        "functions": [
+          {
+            "file": "whatsapp-bot/src/monitoring/monitoring-metrics.repository.js",
+            "name": "getConversationClosurePeriodStats",
+            "line": 302,
+            "rule": "max-lines-per-function",
+            "message": "Async function 'getConversationClosurePeriodStats' has too many lines (85). Maximum allowed is 80.",
+            "lines": 85
+          }
+        ]
+      },
+      "recommendation": "Partir la función si mezcla decisiones. El gate mira el conteo por archivo.",
+      "blocking": false
+    },
+    {
+      "id": "0fe139ec663c",
+      "category": "complexity",
+      "subcategory": "max-lines-per-function",
+      "severity": "low",
+      "confidence": "high",
+      "status": "detected",
+      "title": "Funciones largas",
+      "description": "1 funciones con más de 80 líneas: getOperationalSummary=95@155.",
+      "file": "whatsapp-bot/src/monitoring/monitoring-metrics.service.js",
+      "line": null,
+      "evidence": {
+        "count": 1,
+        "functions": [
+          {
+            "file": "whatsapp-bot/src/monitoring/monitoring-metrics.service.js",
+            "name": "getOperationalSummary",
+            "line": 155,
+            "rule": "max-lines-per-function",
+            "message": "Async function 'getOperationalSummary' has too many lines (95). Maximum allowed is 80.",
+            "lines": 95
           }
         ]
       },
@@ -2849,7 +2839,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones con complejidad alta",
-      "description": "1 funciones con CC ≥ 25: getWhatsAppCostAudit=67@337.",
+      "description": "1 funciones con CC ≥ 25: getWhatsAppCostAudit=67@339.",
       "file": "whatsapp-bot/src/monitoring/whatsapp-cost-audit.service.js",
       "line": null,
       "evidence": {
@@ -2858,7 +2848,7 @@
           {
             "file": "whatsapp-bot/src/monitoring/whatsapp-cost-audit.service.js",
             "name": "getWhatsAppCostAudit",
-            "line": 337,
+            "line": 339,
             "rule": "complexity",
             "message": "Async function 'getWhatsAppCostAudit' has a complexity of 67. Maximum allowed is 24.",
             "complexity": 67
@@ -2880,7 +2870,7 @@
       "file": "whatsapp-bot/src/monitoring/whatsapp-cost-audit.service.js",
       "line": null,
       "evidence": {
-        "loc": 488,
+        "loc": 490,
         "cyclomatic": 117,
         "functions": 12
       },
@@ -2895,7 +2885,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "2 funciones con más de 80 líneas: buildReconciliation=84@193, getWhatsAppCostAudit=150@337.",
+      "description": "2 funciones con más de 80 líneas: buildReconciliation=84@195, getWhatsAppCostAudit=150@339.",
       "file": "whatsapp-bot/src/monitoring/whatsapp-cost-audit.service.js",
       "line": null,
       "evidence": {
@@ -2904,7 +2894,7 @@
           {
             "file": "whatsapp-bot/src/monitoring/whatsapp-cost-audit.service.js",
             "name": "buildReconciliation",
-            "line": 193,
+            "line": 195,
             "rule": "max-lines-per-function",
             "message": "Function 'buildReconciliation' has too many lines (84). Maximum allowed is 80.",
             "lines": 84
@@ -2912,7 +2902,7 @@
           {
             "file": "whatsapp-bot/src/monitoring/whatsapp-cost-audit.service.js",
             "name": "getWhatsAppCostAudit",
-            "line": 337,
+            "line": 339,
             "rule": "max-lines-per-function",
             "message": "Async function 'getWhatsAppCostAudit' has too many lines (150). Maximum allowed is 80.",
             "lines": 150
@@ -3073,7 +3063,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: attachConversationLiveWebSocket=87@54.",
+      "description": "1 funciones con más de 80 líneas: attachConversationLiveWebSocket=87@60.",
       "file": "whatsapp-bot/src/realtime/conversation-live.ws.js",
       "line": null,
       "evidence": {
@@ -3082,10 +3072,37 @@
           {
             "file": "whatsapp-bot/src/realtime/conversation-live.ws.js",
             "name": "attachConversationLiveWebSocket",
-            "line": 54,
+            "line": 60,
             "rule": "max-lines-per-function",
             "message": "Function 'attachConversationLiveWebSocket' has too many lines (87). Maximum allowed is 80.",
             "lines": 87
+          }
+        ]
+      },
+      "recommendation": "Partir la función si mezcla decisiones. El gate mira el conteo por archivo.",
+      "blocking": false
+    },
+    {
+      "id": "d29c41c37dff",
+      "category": "complexity",
+      "subcategory": "complexity",
+      "severity": "medium",
+      "confidence": "high",
+      "status": "detected",
+      "title": "Funciones con complejidad alta",
+      "description": "1 funciones con CC ≥ 25: mapAttentionRow=25@16.",
+      "file": "whatsapp-bot/src/repositories/audit-log.repository.js",
+      "line": null,
+      "evidence": {
+        "count": 1,
+        "functions": [
+          {
+            "file": "whatsapp-bot/src/repositories/audit-log.repository.js",
+            "name": "mapAttentionRow",
+            "line": 16,
+            "rule": "complexity",
+            "message": "Function 'mapAttentionRow' has a complexity of 25. Maximum allowed is 24.",
+            "complexity": 25
           }
         ]
       },
@@ -3131,8 +3148,8 @@
       "file": "whatsapp-bot/src/repositories/conversation.repository.js",
       "line": null,
       "evidence": {
-        "loc": 629,
-        "cyclomatic": 83,
+        "loc": 675,
+        "cyclomatic": 94,
         "functions": 2
       },
       "recommendation": "Partir el módulo solo si mezcla responsabilidades.",
@@ -3146,7 +3163,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "3 funciones con más de 80 líneas: sendSingleItem=89@202, _reserveOperation=88@554, _deliverReservedMessage=154@643.",
+      "description": "3 funciones con más de 80 líneas: sendSingleItem=89@144, _reserveOperation=88@496, _deliverReservedMessage=154@585.",
       "file": "whatsapp-bot/src/services/agent-outbound-send.service.js",
       "line": null,
       "evidence": {
@@ -3155,7 +3172,7 @@
           {
             "file": "whatsapp-bot/src/services/agent-outbound-send.service.js",
             "name": "sendSingleItem",
-            "line": 202,
+            "line": 144,
             "rule": "max-lines-per-function",
             "message": "Async method 'sendSingleItem' has too many lines (89). Maximum allowed is 80.",
             "lines": 89
@@ -3163,7 +3180,7 @@
           {
             "file": "whatsapp-bot/src/services/agent-outbound-send.service.js",
             "name": "_reserveOperation",
-            "line": 554,
+            "line": 496,
             "rule": "max-lines-per-function",
             "message": "Async method '_reserveOperation' has too many lines (88). Maximum allowed is 80.",
             "lines": 88
@@ -3171,7 +3188,7 @@
           {
             "file": "whatsapp-bot/src/services/agent-outbound-send.service.js",
             "name": "_deliverReservedMessage",
-            "line": 643,
+            "line": 585,
             "rule": "max-lines-per-function",
             "message": "Async method '_deliverReservedMessage' has too many lines (154). Maximum allowed is 80.",
             "lines": 154
@@ -3189,7 +3206,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones con complejidad alta",
-      "description": "2 funciones con CC ≥ 25: sendSingleItem=29@202, _deliverReservedMessage=34@643.",
+      "description": "2 funciones con CC ≥ 25: sendSingleItem=29@144, _deliverReservedMessage=36@585.",
       "file": "whatsapp-bot/src/services/agent-outbound-send.service.js",
       "line": null,
       "evidence": {
@@ -3198,7 +3215,7 @@
           {
             "file": "whatsapp-bot/src/services/agent-outbound-send.service.js",
             "name": "sendSingleItem",
-            "line": 202,
+            "line": 144,
             "rule": "complexity",
             "message": "Async method 'sendSingleItem' has a complexity of 29. Maximum allowed is 24.",
             "complexity": 29
@@ -3206,10 +3223,10 @@
           {
             "file": "whatsapp-bot/src/services/agent-outbound-send.service.js",
             "name": "_deliverReservedMessage",
-            "line": 643,
+            "line": 585,
             "rule": "complexity",
-            "message": "Async method '_deliverReservedMessage' has a complexity of 34. Maximum allowed is 24.",
-            "complexity": 34
+            "message": "Async method '_deliverReservedMessage' has a complexity of 36. Maximum allowed is 24.",
+            "complexity": 36
           }
         ]
       },
@@ -3228,8 +3245,8 @@
       "file": "whatsapp-bot/src/services/agent-outbound-send.service.js",
       "line": null,
       "evidence": {
-        "loc": 878,
-        "cyclomatic": 129,
+        "loc": 818,
+        "cyclomatic": 128,
         "functions": 14
       },
       "recommendation": "Partir el módulo solo si mezcla responsabilidades.",
@@ -3266,11 +3283,11 @@
       "id": "2b37dccf224f",
       "category": "complexity",
       "subcategory": "max-lines-per-function",
-      "severity": "low",
+      "severity": "medium",
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "2 funciones con más de 80 líneas: returnConversationToBot=123@107, (arrow)=85@119.",
+      "description": "2 funciones con más de 80 líneas: returnConversationToBot=179@118, (arrow)=91@134.",
       "file": "whatsapp-bot/src/services/conversation-bot-lifecycle.service.js",
       "line": null,
       "evidence": {
@@ -3279,18 +3296,18 @@
           {
             "file": "whatsapp-bot/src/services/conversation-bot-lifecycle.service.js",
             "name": "returnConversationToBot",
-            "line": 107,
+            "line": 118,
             "rule": "max-lines-per-function",
-            "message": "Async method 'returnConversationToBot' has too many lines (123). Maximum allowed is 80.",
-            "lines": 123
+            "message": "Async method 'returnConversationToBot' has too many lines (179). Maximum allowed is 80.",
+            "lines": 179
           },
           {
             "file": "whatsapp-bot/src/services/conversation-bot-lifecycle.service.js",
             "name": "(arrow)",
-            "line": 119,
+            "line": 134,
             "rule": "max-lines-per-function",
-            "message": "Async arrow function has too many lines (85). Maximum allowed is 80.",
-            "lines": 85
+            "message": "Async arrow function has too many lines (91). Maximum allowed is 80.",
+            "lines": 91
           }
         ]
       },
@@ -3309,8 +3326,8 @@
       "file": "whatsapp-bot/src/services/conversation-inbox.service.js",
       "line": null,
       "evidence": {
-        "loc": 820,
-        "cyclomatic": 134,
+        "loc": 896,
+        "cyclomatic": 152,
         "functions": 13
       },
       "recommendation": "Partir el módulo solo si mezcla responsabilidades.",
@@ -3324,7 +3341,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: getConversationMessages=109@268.",
+      "description": "1 funciones con más de 80 líneas: getConversationMessages=109@296.",
       "file": "whatsapp-bot/src/services/conversation-inbox.service.js",
       "line": null,
       "evidence": {
@@ -3333,7 +3350,7 @@
           {
             "file": "whatsapp-bot/src/services/conversation-inbox.service.js",
             "name": "getConversationMessages",
-            "line": 268,
+            "line": 296,
             "rule": "max-lines-per-function",
             "message": "Async method 'getConversationMessages' has too many lines (109). Maximum allowed is 80.",
             "lines": 109
@@ -3355,8 +3372,8 @@
       "file": "whatsapp-bot/src/services/conversation-reentry.service.js",
       "line": null,
       "evidence": {
-        "loc": 565,
-        "cyclomatic": 135,
+        "loc": 630,
+        "cyclomatic": 141,
         "functions": 3
       },
       "recommendation": "Partir el módulo solo si mezcla responsabilidades.",
@@ -3370,7 +3387,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: reopenFromInboundMessage=81@37.",
+      "description": "1 funciones con más de 80 líneas: reopenFromInboundMessage=114@47.",
       "file": "whatsapp-bot/src/services/conversation-reopen.service.js",
       "line": null,
       "evidence": {
@@ -3379,10 +3396,10 @@
           {
             "file": "whatsapp-bot/src/services/conversation-reopen.service.js",
             "name": "reopenFromInboundMessage",
-            "line": 37,
+            "line": 47,
             "rule": "max-lines-per-function",
-            "message": "Async method 'reopenFromInboundMessage' has too many lines (81). Maximum allowed is 80.",
-            "lines": 81
+            "message": "Async method 'reopenFromInboundMessage' has too many lines (114). Maximum allowed is 80.",
+            "lines": 114
           }
         ]
       },
@@ -3428,9 +3445,9 @@
       "file": "whatsapp-bot/src/services/conversation-takeover.service.js",
       "line": null,
       "evidence": {
-        "loc": 664,
-        "cyclomatic": 142,
-        "functions": 14
+        "loc": 785,
+        "cyclomatic": 156,
+        "functions": 17
       },
       "recommendation": "Partir el módulo solo si mezcla responsabilidades.",
       "blocking": false
@@ -3443,27 +3460,19 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones con complejidad alta",
-      "description": "2 funciones con CC ≥ 25: describeTakeoverAccess=30@74, (arrow)=28@184.",
+      "description": "1 funciones con CC ≥ 25: describeTakeoverAccess=30@137.",
       "file": "whatsapp-bot/src/services/conversation-takeover.service.js",
       "line": null,
       "evidence": {
-        "count": 2,
+        "count": 1,
         "functions": [
           {
             "file": "whatsapp-bot/src/services/conversation-takeover.service.js",
             "name": "describeTakeoverAccess",
-            "line": 74,
+            "line": 137,
             "rule": "complexity",
             "message": "Function 'describeTakeoverAccess' has a complexity of 30. Maximum allowed is 24.",
             "complexity": 30
-          },
-          {
-            "file": "whatsapp-bot/src/services/conversation-takeover.service.js",
-            "name": "(arrow)",
-            "line": 184,
-            "rule": "complexity",
-            "message": "Async arrow function has a complexity of 28. Maximum allowed is 24.",
-            "complexity": 28
           }
         ]
       },
@@ -3478,7 +3487,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "3 funciones con más de 80 líneas: takeover=163@160, (arrow)=128@184, reassign=114@327.",
+      "description": "3 funciones con más de 80 líneas: takeover=190@247, (arrow)=129@274, reassign=138@441.",
       "file": "whatsapp-bot/src/services/conversation-takeover.service.js",
       "line": null,
       "evidence": {
@@ -3487,26 +3496,26 @@
           {
             "file": "whatsapp-bot/src/services/conversation-takeover.service.js",
             "name": "takeover",
-            "line": 160,
+            "line": 247,
             "rule": "max-lines-per-function",
-            "message": "Async method 'takeover' has too many lines (163). Maximum allowed is 80.",
-            "lines": 163
+            "message": "Async method 'takeover' has too many lines (190). Maximum allowed is 80.",
+            "lines": 190
           },
           {
             "file": "whatsapp-bot/src/services/conversation-takeover.service.js",
             "name": "(arrow)",
-            "line": 184,
+            "line": 274,
             "rule": "max-lines-per-function",
-            "message": "Async arrow function has too many lines (128). Maximum allowed is 80.",
-            "lines": 128
+            "message": "Async arrow function has too many lines (129). Maximum allowed is 80.",
+            "lines": 129
           },
           {
             "file": "whatsapp-bot/src/services/conversation-takeover.service.js",
             "name": "reassign",
-            "line": 327,
+            "line": 441,
             "rule": "max-lines-per-function",
-            "message": "Async method 'reassign' has too many lines (114). Maximum allowed is 80.",
-            "lines": 114
+            "message": "Async method 'reassign' has too many lines (138). Maximum allowed is 80.",
+            "lines": 138
           }
         ]
       },
@@ -3633,8 +3642,8 @@
       "file": "whatsapp-bot/src/services/conversationExport.service.js",
       "line": null,
       "evidence": {
-        "loc": 353,
-        "cyclomatic": 104,
+        "loc": 380,
+        "cyclomatic": 111,
         "functions": 0
       },
       "recommendation": "Partir el módulo solo si mezcla responsabilidades.",
@@ -3648,7 +3657,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones con complejidad alta",
-      "description": "1 funciones con CC ≥ 25: exportFinalizedConversation=108@82.",
+      "description": "1 funciones con CC ≥ 25: exportFinalizedConversation=115@86.",
       "file": "whatsapp-bot/src/services/conversationExport.service.js",
       "line": null,
       "evidence": {
@@ -3657,10 +3666,10 @@
           {
             "file": "whatsapp-bot/src/services/conversationExport.service.js",
             "name": "exportFinalizedConversation",
-            "line": 82,
+            "line": 86,
             "rule": "complexity",
-            "message": "Async method 'exportFinalizedConversation' has a complexity of 108. Maximum allowed is 24.",
-            "complexity": 108
+            "message": "Async method 'exportFinalizedConversation' has a complexity of 115. Maximum allowed is 24.",
+            "complexity": 115
           }
         ]
       },
@@ -3675,7 +3684,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: exportFinalizedConversation=268@82.",
+      "description": "1 funciones con más de 80 líneas: exportFinalizedConversation=291@86.",
       "file": "whatsapp-bot/src/services/conversationExport.service.js",
       "line": null,
       "evidence": {
@@ -3684,10 +3693,10 @@
           {
             "file": "whatsapp-bot/src/services/conversationExport.service.js",
             "name": "exportFinalizedConversation",
-            "line": 82,
+            "line": 86,
             "rule": "max-lines-per-function",
-            "message": "Async method 'exportFinalizedConversation' has too many lines (268). Maximum allowed is 80.",
-            "lines": 268
+            "message": "Async method 'exportFinalizedConversation' has too many lines (291). Maximum allowed is 80.",
+            "lines": 291
           }
         ]
       },
@@ -3702,7 +3711,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: _runSweepAuthorized=176@176.",
+      "description": "1 funciones con más de 80 líneas: _runSweepAuthorized=176@181.",
       "file": "whatsapp-bot/src/services/conversationRetention.service.js",
       "line": null,
       "evidence": {
@@ -3711,7 +3720,7 @@
           {
             "file": "whatsapp-bot/src/services/conversationRetention.service.js",
             "name": "_runSweepAuthorized",
-            "line": 176,
+            "line": 181,
             "rule": "max-lines-per-function",
             "message": "Async method '_runSweepAuthorized' has too many lines (176). Maximum allowed is 80.",
             "lines": 176
@@ -3729,7 +3738,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones con complejidad alta",
-      "description": "1 funciones con CC ≥ 25: _runSweepAuthorized=29@176.",
+      "description": "1 funciones con CC ≥ 25: _runSweepAuthorized=29@181.",
       "file": "whatsapp-bot/src/services/conversationRetention.service.js",
       "line": null,
       "evidence": {
@@ -3738,7 +3747,7 @@
           {
             "file": "whatsapp-bot/src/services/conversationRetention.service.js",
             "name": "_runSweepAuthorized",
-            "line": 176,
+            "line": 181,
             "rule": "complexity",
             "message": "Async method '_runSweepAuthorized' has a complexity of 29. Maximum allowed is 24.",
             "complexity": 29
@@ -3746,6 +3755,25 @@
         ]
       },
       "recommendation": "Partir la función si mezcla decisiones. El gate mira el conteo por archivo.",
+      "blocking": false
+    },
+    {
+      "id": "a287c5415988",
+      "category": "complexity",
+      "subcategory": "file",
+      "severity": "high",
+      "confidence": "high",
+      "status": "detected",
+      "title": "Complejidad o tamaño de archivo elevado",
+      "description": "Métrica heurística (puntos de decisión y líneas). No bloquea por sí misma; el gate mira la regresión contra el baseline.",
+      "file": "whatsapp-bot/src/services/conversationRetention.service.js",
+      "line": null,
+      "evidence": {
+        "loc": 483,
+        "cyclomatic": 80,
+        "functions": 1
+      },
+      "recommendation": "Partir el módulo solo si mezcla responsabilidades.",
       "blocking": false
     },
     {
@@ -3810,7 +3838,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: findSheetRowMatch=81@327.",
+      "description": "1 funciones con más de 80 líneas: findSheetRowMatch=81@329.",
       "file": "whatsapp-bot/src/services/conversationSheetFormatter.service.js",
       "line": null,
       "evidence": {
@@ -3819,7 +3847,7 @@
           {
             "file": "whatsapp-bot/src/services/conversationSheetFormatter.service.js",
             "name": "findSheetRowMatch",
-            "line": 327,
+            "line": 329,
             "rule": "max-lines-per-function",
             "message": "Function 'findSheetRowMatch' has too many lines (81). Maximum allowed is 80.",
             "lines": 81
@@ -3841,7 +3869,7 @@
       "file": "whatsapp-bot/src/services/conversationSheetFormatter.service.js",
       "line": null,
       "evidence": {
-        "loc": 490,
+        "loc": 492,
         "cyclomatic": 144,
         "functions": 25
       },
@@ -3856,7 +3884,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones con complejidad alta",
-      "description": "2 funciones con CC ≥ 25: findSheetRowMatch=33@327, formatHumanRecord=37@414.",
+      "description": "2 funciones con CC ≥ 25: findSheetRowMatch=33@329, formatHumanRecord=37@416.",
       "file": "whatsapp-bot/src/services/conversationSheetFormatter.service.js",
       "line": null,
       "evidence": {
@@ -3865,7 +3893,7 @@
           {
             "file": "whatsapp-bot/src/services/conversationSheetFormatter.service.js",
             "name": "findSheetRowMatch",
-            "line": 327,
+            "line": 329,
             "rule": "complexity",
             "message": "Function 'findSheetRowMatch' has a complexity of 33. Maximum allowed is 24.",
             "complexity": 33
@@ -3873,7 +3901,7 @@
           {
             "file": "whatsapp-bot/src/services/conversationSheetFormatter.service.js",
             "name": "formatHumanRecord",
-            "line": 414,
+            "line": 416,
             "rule": "complexity",
             "message": "Method 'formatHumanRecord' has a complexity of 37. Maximum allowed is 24.",
             "complexity": 37
@@ -4197,11 +4225,11 @@
       "id": "d8176b254efc",
       "category": "complexity",
       "subcategory": "max-lines-per-function",
-      "severity": "low",
+      "severity": "medium",
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: requestHumanHandoff=130@68.",
+      "description": "1 funciones con más de 80 líneas: requestHumanHandoff=154@129.",
       "file": "whatsapp-bot/src/services/human-handoff.service.js",
       "line": null,
       "evidence": {
@@ -4210,10 +4238,10 @@
           {
             "file": "whatsapp-bot/src/services/human-handoff.service.js",
             "name": "requestHumanHandoff",
-            "line": 68,
+            "line": 129,
             "rule": "max-lines-per-function",
-            "message": "Async method 'requestHumanHandoff' has too many lines (130). Maximum allowed is 80.",
-            "lines": 130
+            "message": "Async method 'requestHumanHandoff' has too many lines (154). Maximum allowed is 80.",
+            "lines": 154
           }
         ]
       },
@@ -4228,7 +4256,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones largas",
-      "description": "1 funciones con más de 80 líneas: _downloadAndStore=87@106.",
+      "description": "1 funciones con más de 80 líneas: _downloadAndStore=93@106.",
       "file": "whatsapp-bot/src/services/inbound-media.service.js",
       "line": null,
       "evidence": {
@@ -4239,8 +4267,8 @@
             "name": "_downloadAndStore",
             "line": 106,
             "rule": "max-lines-per-function",
-            "message": "Async method '_downloadAndStore' has too many lines (87). Maximum allowed is 80.",
-            "lines": 87
+            "message": "Async method '_downloadAndStore' has too many lines (93). Maximum allowed is 80.",
+            "lines": 93
           }
         ]
       },
@@ -4475,7 +4503,7 @@
       "file": "whatsapp-bot/src/utils/conversation-reentry-policy.js",
       "line": null,
       "evidence": {
-        "loc": 297,
+        "loc": 303,
         "cyclomatic": 93,
         "functions": 19
       },
@@ -4490,7 +4518,7 @@
       "confidence": "high",
       "status": "detected",
       "title": "Funciones con complejidad alta",
-      "description": "1 funciones con CC ≥ 25: buildReentrySnapshot=34@241.",
+      "description": "1 funciones con CC ≥ 25: buildReentrySnapshot=34@247.",
       "file": "whatsapp-bot/src/utils/conversation-reentry-policy.js",
       "line": null,
       "evidence": {
@@ -4499,7 +4527,7 @@
           {
             "file": "whatsapp-bot/src/utils/conversation-reentry-policy.js",
             "name": "buildReentrySnapshot",
-            "line": 241,
+            "line": 247,
             "rule": "complexity",
             "message": "Function 'buildReentrySnapshot' has a complexity of 34. Maximum allowed is 24.",
             "complexity": 34
@@ -4597,15 +4625,15 @@
         "top_fan_in": [
           {
             "file": "whatsapp-bot/src/db/index.js",
-            "fan_in": 47
+            "fan_in": 51
           },
           {
             "file": "whatsapp-bot/src/config.js",
-            "fan_in": 39
+            "fan_in": 40
           },
           {
             "file": "frontend/src/features/flows/editor/model/conversationViewModel.ts",
-            "fan_in": 23
+            "fan_in": 22
           },
           {
             "file": "whatsapp-bot/src/repositories/conversation.repository.js",
@@ -4620,11 +4648,7 @@
             "fan_in": 12
           },
           {
-            "file": "whatsapp-bot/src/auth/roles.js",
-            "fan_in": 12
-          },
-          {
-            "file": "frontend/src/features/flows/editor/model/conversationValidation.ts",
+            "file": "whatsapp-bot/src/repositories/conversation-message.repository.js",
             "fan_in": 11
           },
           {
@@ -4632,19 +4656,23 @@
             "fan_in": 11
           },
           {
-            "file": "whatsapp-bot/src/repositories/conversation-message.repository.js",
-            "fan_in": 11
-          },
-          {
             "file": "whatsapp-bot/src/services/conversationClassification/classification.types.js",
             "fan_in": 11
           },
           {
-            "file": "whatsapp-bot/src/repositories/conversation-session.repository.js",
-            "fan_in": 10
+            "file": "frontend/src/features/flows/editor/model/conversationValidation.ts",
+            "fan_in": 11
+          },
+          {
+            "file": "whatsapp-bot/src/auth/roles.js",
+            "fan_in": 11
           },
           {
             "file": "whatsapp-bot/src/utils/conversation-inbox.mapper.js",
+            "fan_in": 10
+          },
+          {
+            "file": "whatsapp-bot/src/repositories/conversation-session.repository.js",
             "fan_in": 10
           },
           {
@@ -4652,7 +4680,7 @@
             "fan_in": 9
           },
           {
-            "file": "whatsapp-bot/src/monitoring/whatsapp-daily-metrics.js",
+            "file": "whatsapp-bot/src/utils/inbound-media-policy.js",
             "fan_in": 8
           }
         ]
@@ -4668,11 +4696,11 @@
       "confidence": "medium",
       "status": "requires-review",
       "title": "Fan-out alto",
-      "description": "25 imports internos (umbral 25).",
+      "description": "27 imports internos (umbral 25).",
       "file": "whatsapp-bot/src/services/conversation-inbox.service.js",
       "line": null,
       "evidence": {
-        "fan_out": 25
+        "fan_out": 27
       },
       "recommendation": "Revisar si el módulo coordina demasiados colaboradores.",
       "blocking": false
@@ -4719,11 +4747,11 @@
       "confidence": "low",
       "status": "suspected",
       "title": "Exports sin referencias en otros archivos",
-      "description": "188 exports con nombre que ningún otro archivo menciona. Equivalente informativo de ts-prune; puede haber falsos positivos.",
+      "description": "194 exports con nombre que ningún otro archivo menciona. Equivalente informativo de ts-prune; puede haber falsos positivos.",
       "file": null,
       "line": null,
       "evidence": {
-        "count": 188,
+        "count": 194,
         "exports": [
           {
             "file": "whatsapp-bot/src/auth/roles.js",
@@ -4874,16 +4902,16 @@
             "name": "SYNC_JOB_LEASE_SECONDS"
           },
           {
+            "file": "whatsapp-bot/src/services/conversation-attention-transition-correlation.js",
+            "name": "isTrustedLoggingCorrelationId"
+          },
+          {
             "file": "whatsapp-bot/src/services/conversation-sheet-sync-recovery.service.js",
             "name": "EMAIL_SYNC_WORKER_ID"
           },
           {
             "file": "whatsapp-bot/src/services/conversation-takeover.service.js",
             "name": "MANUAL_TAKEOVER_EVENT"
-          },
-          {
-            "file": "whatsapp-bot/src/services/conversation-takeover.service.js",
-            "name": "MANUAL_REASSIGN_EVENT"
           }
         ]
       },
@@ -4898,18 +4926,21 @@
       "confidence": "low",
       "status": "suspected",
       "title": "Variables documentadas y no leídas en el código escaneado",
-      "description": "5 variables de .env.example no aparecen en process.env ni en import.meta.env. Pueden usarse desde shell o Compose.",
+      "description": "8 variables de .env.example no aparecen en process.env ni en import.meta.env. Pueden usarse desde shell o Compose.",
       "file": null,
       "line": null,
       "evidence": {
         "vars": [
+          "AUTH_MIGRATE_SKIP_DOTENV",
+          "AUTH_NEW_INSTALL",
+          "DOCKER_ENV_VALIDATION_ALLOW_DOUBLE",
           "INBOUND_ANOMALY_ENABLED",
           "MONITORING_ALERTS_ENABLED",
           "MONITORING_ENABLED",
           "MONITORING_TWILIO_ENABLED",
           "TWILIO_RECONCILIATION_ENABLED"
         ],
-        "count": 5
+        "count": 8
       },
       "recommendation": "Quitar las que ya no aplican o anotar dónde se consumen.",
       "blocking": false
@@ -4922,7 +4953,7 @@
       "confidence": "medium",
       "status": "detected",
       "title": "Variables de entorno leídas y no documentadas",
-      "description": "51 variables se leen vía process.env o import.meta.env y no están en los .env.example.",
+      "description": "52 variables se leen vía process.env o import.meta.env y no están en los .env.example.",
       "file": null,
       "line": null,
       "evidence": {
@@ -4972,6 +5003,7 @@
           "SIMULATOR_JSON_LIMIT",
           "TB_QUIET_RETENTION_ROW_LOGS",
           "TB_SQL_TEST_CONFIRM",
+          "TRUST_PROXY_HOPS",
           "TWILIO_BILLING_CACHE_MAX_ENTRIES",
           "TWILIO_BILLING_CACHE_MINUTES",
           "TWILIO_PUBLIC_PATH_PREFIX",
@@ -4979,7 +5011,58 @@
           "TWILIO_SIGNATURE_MODE",
           "WHATSAPP_RATE_CARD_PATH"
         ],
-        "count": 51
+        "count": 52,
+        "backend_vars": [
+          "BILLING_AGGREGATE_INTERVAL_HOURS",
+          "BILLING_TWILIO_SYNC_INTERVAL_MINUTES",
+          "CONTAINER_ID",
+          "CONVERSATIONS_OPERATOR_PASSWORD_HASH",
+          "CONVERSATIONS_OPERATOR_USERNAME",
+          "CONVERSATION_DB_STRICT",
+          "CORS_ORIGIN",
+          "DATABASE_CONNECT_TIMEOUT_MS",
+          "DATABASE_IDLE_TIMEOUT_MS",
+          "DATABASE_POOL_MAX",
+          "DATABASE_REQUEST_TIMEOUT_MS",
+          "DB_ENCRYPT",
+          "DB_NAME",
+          "DB_PASSWORD",
+          "DB_PORT",
+          "DB_SERVER",
+          "DB_TRUST_SERVER_CERTIFICATE",
+          "DB_USER",
+          "DEV_TOOLS_ENABLED",
+          "EXPRESS_JSON_LIMIT",
+          "FORCE_FLOW_IMPORT",
+          "HOSTNAME",
+          "INBOUND_MEDIA_ALLOWED_MIME_TYPES",
+          "INBOUND_MEDIA_DOWNLOAD_TIMEOUT_MS",
+          "INBOUND_MEDIA_MAX_BYTES",
+          "INBOUND_MEDIA_MAX_RETRIES",
+          "INBOUND_MEDIA_RETRY_BASE_MS",
+          "INBOUND_MEDIA_STORAGE_DIR",
+          "INBOUND_MEDIA_STUCK_DOWNLOADING_SECONDS",
+          "INBOUND_MEDIA_SWEEP_BATCH_SIZE",
+          "INBOUND_MEDIA_SWEEP_INTERVAL_SECONDS",
+          "INBOX_JSON_LIMIT",
+          "INBOX_OUTBOUND_MAX_ATTACHMENTS",
+          "INTERNAL_AGENT_ID",
+          "MANUAL_TAKEOVER_ENABLED",
+          "OUTBOUND_DISPATCH_LEASE_MS",
+          "PERF_LOG_ENABLED",
+          "PERF_LOG_SAMPLE_RATE",
+          "PERF_LOG_SLOW_MS",
+          "REENTRY_INACTIVITY_HOURS"
+        ],
+        "vite_vars": [
+          "DEV"
+        ],
+        "native_vite_ignored": [
+          "MODE",
+          "DEV",
+          "PROD",
+          "SSR"
+        ]
       },
       "recommendation": "Documentarlas en .env.example (incluye VITE_* del frontend).",
       "blocking": false
@@ -5119,7 +5202,7 @@
       "confidence": "low",
       "status": "suspected",
       "title": "Candidato a baja cohesión",
-      "description": "El service toca dominios ['conversation', 'twilio', 'handoff', 'takeover', 'auth', 'media', 'session'] con ~30 métodos. No bloquea.",
+      "description": "El service toca dominios ['conversation', 'twilio', 'handoff', 'takeover', 'auth', 'media', 'session'] con ~31 métodos. No bloquea.",
       "file": "whatsapp-bot/src/services/conversation-inbox.service.js",
       "line": null,
       "evidence": {
@@ -5132,7 +5215,7 @@
           "media",
           "session"
         ],
-        "methods": 30
+        "methods": 31
       },
       "recommendation": "Separar por contexto si los grupos de métodos son independientes.",
       "blocking": false
@@ -5145,7 +5228,7 @@
       "confidence": "low",
       "status": "suspected",
       "title": "Candidato a baja cohesión",
-      "description": "El service toca dominios ['conversation', 'twilio', 'flow', 'handoff', 'session', 'monitoring'] con ~21 métodos. No bloquea.",
+      "description": "El service toca dominios ['conversation', 'twilio', 'flow', 'handoff', 'session', 'monitoring'] con ~22 métodos. No bloquea.",
       "file": "whatsapp-bot/src/services/conversation-reentry.service.js",
       "line": null,
       "evidence": {
@@ -5157,7 +5240,7 @@
           "session",
           "monitoring"
         ],
-        "methods": 21
+        "methods": 22
       },
       "recommendation": "Separar por contexto si los grupos de métodos son independientes.",
       "blocking": false
@@ -5170,7 +5253,7 @@
       "confidence": "low",
       "status": "suspected",
       "title": "Candidato a baja cohesión",
-      "description": "El service toca dominios ['conversation', 'handoff', 'takeover', 'auth', 'session'] con ~23 métodos. No bloquea.",
+      "description": "El service toca dominios ['conversation', 'handoff', 'takeover', 'auth', 'session'] con ~27 métodos. No bloquea.",
       "file": "whatsapp-bot/src/services/conversation-takeover.service.js",
       "line": null,
       "evidence": {
@@ -5181,7 +5264,7 @@
           "auth",
           "session"
         ],
-        "methods": 23
+        "methods": 27
       },
       "recommendation": "Separar por contexto si los grupos de métodos son independientes.",
       "blocking": false
@@ -5276,9 +5359,9 @@
         "counts": {
           "TYPE_BYPASS": 7,
           "DEPRECATED": 5,
-          "TODO": 2,
+          "TODO": 3,
           "FALLBACK": 9,
-          "LEGACY": 12,
+          "LEGACY": 14,
           "COMPAT": 1
         },
         "detail_cap": 80
@@ -5457,6 +5540,23 @@
       "blocking": false
     },
     {
+      "id": "cf0783c12e8c",
+      "category": "patches",
+      "subcategory": "todo",
+      "severity": "low",
+      "confidence": "medium",
+      "status": "requires-review",
+      "title": "Marcador TODO (frontend/src/features/monitoring/monitoringLabels.ts:37)",
+      "description": "HEALTHY: 'Todo en orden',",
+      "file": "frontend/src/features/monitoring/monitoringLabels.ts",
+      "line": 37,
+      "evidence": {
+        "marker": "TODO"
+      },
+      "recommendation": "Asignar dueño y vencimiento; sacar el parche cuando sea seguro.",
+      "blocking": false
+    },
+    {
       "id": "4515b4acb8a7",
       "category": "patches",
       "subcategory": "legacy",
@@ -5576,16 +5676,16 @@
       "blocking": false
     },
     {
-      "id": "26c4f829ca3a",
+      "id": "24bb8539331c",
       "category": "patches",
       "subcategory": "legacy",
       "severity": "low",
       "confidence": "medium",
       "status": "requires-review",
-      "title": "Marcador LEGACY (whatsapp-bot/src/services/conversation-bot-lifecycle.service.js:232)",
+      "title": "Marcador LEGACY (whatsapp-bot/src/services/conversation-bot-lifecycle.service.js:299)",
       "description": "* Corrige estados legacy incoherentes (bot + nodo terminal de handoff sin handoff activo).",
       "file": "whatsapp-bot/src/services/conversation-bot-lifecycle.service.js",
-      "line": 232,
+      "line": 299,
       "evidence": {
         "marker": "LEGACY"
       },
@@ -5593,35 +5693,35 @@
       "blocking": false
     },
     {
-      "id": "3fad469a35ba",
-      "category": "patches",
-      "subcategory": "legacy",
-      "severity": "low",
-      "confidence": "medium",
-      "status": "requires-review",
-      "title": "Marcador LEGACY (whatsapp-bot/src/services/conversation-reentry.service.js:85)",
-      "description": "*   policy?: () => 'prompt' | 'legacy' | 'degraded',",
-      "file": "whatsapp-bot/src/services/conversation-reentry.service.js",
-      "line": 85,
-      "evidence": {
-        "marker": "LEGACY"
-      },
-      "recommendation": "Asignar dueño y vencimiento; sacar el parche cuando sea seguro.",
-      "blocking": false
-    },
-    {
-      "id": "a82c79f68441",
+      "id": "77e596fd3fc6",
       "category": "patches",
       "subcategory": "fallback",
       "severity": "low",
       "confidence": "medium",
       "status": "requires-review",
-      "title": "Marcador FALLBACK (whatsapp-bot/src/services/conversation-reentry.service.js:235)",
+      "title": "Marcador FALLBACK (whatsapp-bot/src/services/conversation-reentry.service.js:269)",
       "description": "* devolución sigue siendo el último paso real. El fallback no cuenta.",
       "file": "whatsapp-bot/src/services/conversation-reentry.service.js",
-      "line": 235,
+      "line": 269,
       "evidence": {
         "marker": "FALLBACK"
+      },
+      "recommendation": "Asignar dueño y vencimiento; sacar el parche cuando sea seguro.",
+      "blocking": false
+    },
+    {
+      "id": "867f8b45fb80",
+      "category": "patches",
+      "subcategory": "legacy",
+      "severity": "low",
+      "confidence": "medium",
+      "status": "requires-review",
+      "title": "Marcador LEGACY (whatsapp-bot/src/services/conversation-reentry.service.js:118)",
+      "description": "*   policy?: () => 'prompt' | 'legacy' | 'degraded',",
+      "file": "whatsapp-bot/src/services/conversation-reentry.service.js",
+      "line": 118,
+      "evidence": {
+        "marker": "LEGACY"
       },
       "recommendation": "Asignar dueño y vencimiento; sacar el parche cuando sea seguro.",
       "blocking": false
@@ -5690,6 +5790,40 @@
       "line": 79,
       "evidence": {
         "marker": "DEPRECATED"
+      },
+      "recommendation": "Asignar dueño y vencimiento; sacar el parche cuando sea seguro.",
+      "blocking": false
+    },
+    {
+      "id": "6b89db47a91c",
+      "category": "patches",
+      "subcategory": "legacy",
+      "severity": "low",
+      "confidence": "medium",
+      "status": "requires-review",
+      "title": "Marcador LEGACY (whatsapp-bot/src/services/password-hash.service.js:98)",
+      "description": "* Hash válido para runtime (Argon2id PHC). Rechaza SHA-256 legacy.",
+      "file": "whatsapp-bot/src/services/password-hash.service.js",
+      "line": 98,
+      "evidence": {
+        "marker": "LEGACY"
+      },
+      "recommendation": "Asignar dueño y vencimiento; sacar el parche cuando sea seguro.",
+      "blocking": false
+    },
+    {
+      "id": "ef90879dfede",
+      "category": "patches",
+      "subcategory": "legacy",
+      "severity": "low",
+      "confidence": "medium",
+      "status": "requires-review",
+      "title": "Marcador LEGACY (whatsapp-bot/src/services/password-hash.service.js:130)",
+      "description": "/** Instalación nueva (sin hash legacy): bloquea la contraseña de exposición documentada. */",
+      "file": "whatsapp-bot/src/services/password-hash.service.js",
+      "line": 130,
+      "evidence": {
+        "marker": "LEGACY"
       },
       "recommendation": "Asignar dueño y vencimiento; sacar el parche cuando sea seguro.",
       "blocking": false
@@ -5906,13 +6040,13 @@
       "confidence": "high",
       "status": "detected",
       "title": "Líneas que superan el largo de lectura",
-      "description": "134 líneas >120, 26 >160, 4 >200. Solo informativo.",
+      "description": "140 líneas >120, 29 >160, 4 >200. Solo informativo.",
       "file": null,
       "line": null,
       "evidence": {
         "counts": {
-          "warning": 134,
-          "high": 26,
+          "warning": 140,
+          "high": 29,
           "severe": 4
         },
         "thresholds": {
@@ -5932,15 +6066,15 @@
       "confidence": "low",
       "status": "suspected",
       "title": "Números mágicos",
-      "description": "806 literales numéricos fuera de 0, 1, 2, 10, 100 y 1000. Heurística informativa, con falsos positivos en ids y umbrales con nombre.",
+      "description": "841 literales numéricos fuera de 0, 1, 2, 10, 100 y 1000. Heurística informativa, con falsos positivos en ids y umbrales con nombre.",
       "file": null,
       "line": null,
       "evidence": {
-        "count": 806,
+        "count": 841,
         "top_files": [
           {
             "file": "whatsapp-bot/src/services/conversation-inbox.service.js",
-            "count": 45
+            "count": 47
           },
           {
             "file": "whatsapp-bot/src/services/agent-outbound-send.service.js",
@@ -5963,12 +6097,12 @@
             "count": 22
           },
           {
-            "file": "whatsapp-bot/src/config.js",
-            "count": 19
-          },
-          {
             "file": "whatsapp-bot/src/monitoring/monitoring.service.js",
             "count": 18
+          },
+          {
+            "file": "whatsapp-bot/src/config.js",
+            "count": 16
           },
           {
             "file": "whatsapp-bot/src/monitoring/twilio-monitor.client.js",
@@ -6024,16 +6158,16 @@
       "blocking": false
     },
     {
-      "id": "4c861539d423",
+      "id": "3a3015bb5530",
       "category": "reliability",
       "subcategory": "exception-return-default",
       "severity": "medium",
       "confidence": "medium",
       "status": "suspected",
-      "title": "Catch devuelve null (frontend/src/features/conversations/components/ConversationIntraSearchBar.tsx:111)",
+      "title": "Catch devuelve null (frontend/src/features/conversations/components/ConversationIntraSearchBar.tsx:112)",
       "description": "El camino de fallo devuelve un valor por defecto. Confirmar si es intencional.",
       "file": "frontend/src/features/conversations/components/ConversationIntraSearchBar.tsx",
-      "line": 111,
+      "line": 112,
       "evidence": {
         "kind": "return-default",
         "returned": "null"
@@ -6078,20 +6212,20 @@
       "blocking": false
     },
     {
-      "id": "04686f52a477",
+      "id": "11ffd52b58bc",
       "category": "reliability",
-      "subcategory": "exception-empty",
-      "severity": "high",
-      "confidence": "high",
-      "status": "detected",
-      "title": "Catch vacío (frontend/src/features/conversations/utils/conversationAlertPreferences.ts:16)",
-      "description": "El error se traga sin registro ni rethrow.",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (frontend/src/features/conversations/utils/conversationAlertPreferences.ts:16)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
       "file": "frontend/src/features/conversations/utils/conversationAlertPreferences.ts",
       "line": 16,
       "evidence": {
-        "kind": "empty"
+        "kind": "log-only"
       },
-      "recommendation": "Registrar con contexto, traducir a un error de dominio o relanzar.",
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
       "blocking": false
     },
     {
@@ -6149,37 +6283,37 @@
       "blocking": false
     },
     {
-      "id": "0762d2906e8b",
+      "id": "754ae649e290",
       "category": "reliability",
-      "subcategory": "exception-empty",
-      "severity": "high",
-      "confidence": "high",
-      "status": "detected",
-      "title": "Catch vacío (frontend/src/features/flows/editor/components/MoreToolsPanel.tsx:69)",
-      "description": "El error se traga sin registro ni rethrow.",
-      "file": "frontend/src/features/flows/editor/components/MoreToolsPanel.tsx",
-      "line": 69,
-      "evidence": {
-        "kind": "empty"
-      },
-      "recommendation": "Registrar con contexto, traducir a un error de dominio o relanzar.",
-      "blocking": false
-    },
-    {
-      "id": "8ccafc8cfdf2",
-      "category": "reliability",
-      "subcategory": "exception-empty",
-      "severity": "high",
-      "confidence": "high",
-      "status": "detected",
-      "title": "Catch vacío (frontend/src/features/flows/editor/components/MoreToolsPanel.tsx:78)",
-      "description": "El error se traga sin registro ni rethrow.",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (frontend/src/features/flows/editor/components/MoreToolsPanel.tsx:78)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
       "file": "frontend/src/features/flows/editor/components/MoreToolsPanel.tsx",
       "line": 78,
       "evidence": {
-        "kind": "empty"
+        "kind": "log-only"
       },
-      "recommendation": "Registrar con contexto, traducir a un error de dominio o relanzar.",
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
+      "blocking": false
+    },
+    {
+      "id": "f088e159f20e",
+      "category": "reliability",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (frontend/src/features/flows/editor/components/MoreToolsPanel.tsx:69)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
+      "file": "frontend/src/features/flows/editor/components/MoreToolsPanel.tsx",
+      "line": 69,
+      "evidence": {
+        "kind": "log-only"
+      },
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
       "blocking": false
     },
     {
@@ -6252,20 +6386,54 @@
       "blocking": false
     },
     {
-      "id": "d233e3ce0f15",
+      "id": "1d17a5fd15cb",
       "category": "reliability",
-      "subcategory": "exception-empty",
-      "severity": "high",
-      "confidence": "high",
-      "status": "detected",
-      "title": "Catch vacío (whatsapp-bot/src/db/index.js:94)",
-      "description": "El error se traga sin registro ni rethrow.",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (whatsapp-bot/src/create-app-health.js:41)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
+      "file": "whatsapp-bot/src/create-app-health.js",
+      "line": 41,
+      "evidence": {
+        "kind": "log-only"
+      },
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
+      "blocking": false
+    },
+    {
+      "id": "728e3e6bdc77",
+      "category": "reliability",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (whatsapp-bot/src/create-app-health.js:37)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
+      "file": "whatsapp-bot/src/create-app-health.js",
+      "line": 37,
+      "evidence": {
+        "kind": "log-only"
+      },
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
+      "blocking": false
+    },
+    {
+      "id": "34aecd93aef9",
+      "category": "reliability",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (whatsapp-bot/src/db/index.js:94)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
       "file": "whatsapp-bot/src/db/index.js",
       "line": 94,
       "evidence": {
-        "kind": "empty"
+        "kind": "log-only"
       },
-      "recommendation": "Registrar con contexto, traducir a un error de dominio o relanzar.",
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
       "blocking": false
     },
     {
@@ -6510,20 +6678,20 @@
       "blocking": false
     },
     {
-      "id": "40c94eb4def1",
+      "id": "c87833700bb6",
       "category": "reliability",
-      "subcategory": "exception-empty",
-      "severity": "high",
-      "confidence": "high",
-      "status": "detected",
-      "title": "Catch vacío (whatsapp-bot/src/process/shutdown-coordinator.js:35)",
-      "description": "El error se traga sin registro ni rethrow.",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (whatsapp-bot/src/process/shutdown-coordinator.js:35)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
       "file": "whatsapp-bot/src/process/shutdown-coordinator.js",
       "line": 35,
       "evidence": {
-        "kind": "empty"
+        "kind": "log-only"
       },
-      "recommendation": "Registrar con contexto, traducir a un error de dominio o relanzar.",
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
       "blocking": false
     },
     {
@@ -6581,16 +6749,16 @@
       "blocking": false
     },
     {
-      "id": "d2798e44e4d6",
+      "id": "6980e93eb2e5",
       "category": "reliability",
       "subcategory": "exception-return-default",
       "severity": "medium",
       "confidence": "medium",
       "status": "suspected",
-      "title": "Catch devuelve null (whatsapp-bot/src/services/admin-auth.service.js:49)",
+      "title": "Catch devuelve null (whatsapp-bot/src/services/admin-auth.service.js:30)",
       "description": "El camino de fallo devuelve un valor por defecto. Confirmar si es intencional.",
       "file": "whatsapp-bot/src/services/admin-auth.service.js",
-      "line": 49,
+      "line": 30,
       "evidence": {
         "kind": "return-default",
         "returned": "null"
@@ -6599,33 +6767,16 @@
       "blocking": false
     },
     {
-      "id": "944d774b2035",
-      "category": "reliability",
-      "subcategory": "exception-empty",
-      "severity": "high",
-      "confidence": "high",
-      "status": "detected",
-      "title": "Catch vacío (whatsapp-bot/src/services/agent-outbound-send.service.js:786)",
-      "description": "El error se traga sin registro ni rethrow.",
-      "file": "whatsapp-bot/src/services/agent-outbound-send.service.js",
-      "line": 786,
-      "evidence": {
-        "kind": "empty"
-      },
-      "recommendation": "Registrar con contexto, traducir a un error de dominio o relanzar.",
-      "blocking": false
-    },
-    {
-      "id": "4349eb4c9c85",
+      "id": "8389e0e52a11",
       "category": "reliability",
       "subcategory": "exception-log-only",
       "severity": "medium",
       "confidence": "low",
       "status": "requires-review",
-      "title": "Catch solo registra (whatsapp-bot/src/services/audit-log.service.js:71)",
+      "title": "Catch solo registra (whatsapp-bot/src/services/agent-outbound-send.service.js:728)",
       "description": "Posible log-and-continue. Verificar que sea intencional.",
-      "file": "whatsapp-bot/src/services/audit-log.service.js",
-      "line": 71,
+      "file": "whatsapp-bot/src/services/agent-outbound-send.service.js",
+      "line": 728,
       "evidence": {
         "kind": "log-only"
       },
@@ -6633,16 +6784,50 @@
       "blocking": false
     },
     {
-      "id": "08bab928405d",
+      "id": "dec078c2afef",
+      "category": "reliability",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (whatsapp-bot/src/services/audit-log.service.js:52)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
+      "file": "whatsapp-bot/src/services/audit-log.service.js",
+      "line": 52,
+      "evidence": {
+        "kind": "log-only"
+      },
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
+      "blocking": false
+    },
+    {
+      "id": "e077c409e2ed",
+      "category": "reliability",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (whatsapp-bot/src/services/conversation-attention-transition-audit.js:76)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
+      "file": "whatsapp-bot/src/services/conversation-attention-transition-audit.js",
+      "line": 76,
+      "evidence": {
+        "kind": "log-only"
+      },
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
+      "blocking": false
+    },
+    {
+      "id": "961608868607",
       "category": "reliability",
       "subcategory": "exception-return-default",
       "severity": "medium",
       "confidence": "medium",
       "status": "suspected",
-      "title": "Catch devuelve null (whatsapp-bot/src/services/conversation-reentry.service.js:46)",
+      "title": "Catch devuelve null (whatsapp-bot/src/services/conversation-attention-transition-log.js:138)",
       "description": "El camino de fallo devuelve un valor por defecto. Confirmar si es intencional.",
-      "file": "whatsapp-bot/src/services/conversation-reentry.service.js",
-      "line": 46,
+      "file": "whatsapp-bot/src/services/conversation-attention-transition-log.js",
+      "line": 138,
       "evidence": {
         "kind": "return-default",
         "returned": "null"
@@ -6651,16 +6836,34 @@
       "blocking": false
     },
     {
-      "id": "e5fd7c81e661",
+      "id": "96515cd7f978",
       "category": "reliability",
       "subcategory": "exception-return-default",
       "severity": "medium",
       "confidence": "medium",
       "status": "suspected",
-      "title": "Catch devuelve null (whatsapp-bot/src/services/conversation-reentry.service.js:108)",
+      "title": "Catch devuelve null (whatsapp-bot/src/services/conversation-reentry.service.js:141)",
       "description": "El camino de fallo devuelve un valor por defecto. Confirmar si es intencional.",
       "file": "whatsapp-bot/src/services/conversation-reentry.service.js",
-      "line": 108,
+      "line": 141,
+      "evidence": {
+        "kind": "return-default",
+        "returned": "null"
+      },
+      "recommendation": "No convertir un fallo en éxito. Preferir un error explícito.",
+      "blocking": false
+    },
+    {
+      "id": "b176efe2124a",
+      "category": "reliability",
+      "subcategory": "exception-return-default",
+      "severity": "medium",
+      "confidence": "medium",
+      "status": "suspected",
+      "title": "Catch devuelve null (whatsapp-bot/src/services/conversation-reentry.service.js:82)",
+      "description": "El camino de fallo devuelve un valor por defecto. Confirmar si es intencional.",
+      "file": "whatsapp-bot/src/services/conversation-reentry.service.js",
+      "line": 82,
       "evidence": {
         "kind": "return-default",
         "returned": "null"
@@ -6679,40 +6882,6 @@
       "description": "Posible log-and-continue. Verificar que sea intencional.",
       "file": "whatsapp-bot/src/services/conversation-sheet-sync-recovery.service.js",
       "line": 192,
-      "evidence": {
-        "kind": "log-only"
-      },
-      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
-      "blocking": false
-    },
-    {
-      "id": "2258f970058b",
-      "category": "reliability",
-      "subcategory": "exception-log-only",
-      "severity": "medium",
-      "confidence": "low",
-      "status": "requires-review",
-      "title": "Catch solo registra (whatsapp-bot/src/services/conversation-takeover.service.js:546)",
-      "description": "Posible log-and-continue. Verificar que sea intencional.",
-      "file": "whatsapp-bot/src/services/conversation-takeover.service.js",
-      "line": 546,
-      "evidence": {
-        "kind": "log-only"
-      },
-      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
-      "blocking": false
-    },
-    {
-      "id": "566a8bdf7587",
-      "category": "reliability",
-      "subcategory": "exception-log-only",
-      "severity": "medium",
-      "confidence": "low",
-      "status": "requires-review",
-      "title": "Catch solo registra (whatsapp-bot/src/services/conversation-takeover.service.js:558)",
-      "description": "Posible log-and-continue. Verificar que sea intencional.",
-      "file": "whatsapp-bot/src/services/conversation-takeover.service.js",
-      "line": 558,
       "evidence": {
         "kind": "log-only"
       },
@@ -6754,16 +6923,33 @@
       "blocking": false
     },
     {
-      "id": "6e08b869ce55",
+      "id": "48024d82e92f",
+      "category": "reliability",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (whatsapp-bot/src/services/conversationExport.service.js:331)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
+      "file": "whatsapp-bot/src/services/conversationExport.service.js",
+      "line": 331,
+      "evidence": {
+        "kind": "log-only"
+      },
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
+      "blocking": false
+    },
+    {
+      "id": "c4ba4c60f2a2",
       "category": "reliability",
       "subcategory": "exception-return-default",
       "severity": "medium",
       "confidence": "medium",
       "status": "suspected",
-      "title": "Catch devuelve null (whatsapp-bot/src/services/conversationExport.service.js:77)",
+      "title": "Catch devuelve null (whatsapp-bot/src/services/conversationExport.service.js:81)",
       "description": "El camino de fallo devuelve un valor por defecto. Confirmar si es intencional.",
       "file": "whatsapp-bot/src/services/conversationExport.service.js",
-      "line": 77,
+      "line": 81,
       "evidence": {
         "kind": "return-default",
         "returned": "null"
@@ -6772,16 +6958,16 @@
       "blocking": false
     },
     {
-      "id": "f9dec80b7fd1",
+      "id": "d747bee0c263",
       "category": "reliability",
       "subcategory": "exception-return-default",
       "severity": "medium",
       "confidence": "medium",
       "status": "suspected",
-      "title": "Catch devuelve null (whatsapp-bot/src/services/conversationExport.service.js:66)",
+      "title": "Catch devuelve null (whatsapp-bot/src/services/conversationExport.service.js:70)",
       "description": "El camino de fallo devuelve un valor por defecto. Confirmar si es intencional.",
       "file": "whatsapp-bot/src/services/conversationExport.service.js",
-      "line": 66,
+      "line": 70,
       "evidence": {
         "kind": "return-default",
         "returned": "null"
@@ -6807,33 +6993,33 @@
       "blocking": false
     },
     {
-      "id": "834ab9ffb584",
-      "category": "reliability",
-      "subcategory": "exception-empty",
-      "severity": "high",
-      "confidence": "high",
-      "status": "detected",
-      "title": "Catch vacío (whatsapp-bot/src/services/conversationRetention.service.js:115)",
-      "description": "El error se traga sin registro ni rethrow.",
-      "file": "whatsapp-bot/src/services/conversationRetention.service.js",
-      "line": 115,
-      "evidence": {
-        "kind": "empty"
-      },
-      "recommendation": "Registrar con contexto, traducir a un error de dominio o relanzar.",
-      "blocking": false
-    },
-    {
-      "id": "8bb58b36f2f9",
+      "id": "3eeb73698c82",
       "category": "reliability",
       "subcategory": "exception-log-only",
       "severity": "medium",
       "confidence": "low",
       "status": "requires-review",
-      "title": "Catch solo registra (whatsapp-bot/src/services/conversationRetention.service.js:344)",
+      "title": "Catch solo registra (whatsapp-bot/src/services/conversationRetention.service.js:349)",
       "description": "Posible log-and-continue. Verificar que sea intencional.",
       "file": "whatsapp-bot/src/services/conversationRetention.service.js",
-      "line": 344,
+      "line": 349,
+      "evidence": {
+        "kind": "log-only"
+      },
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
+      "blocking": false
+    },
+    {
+      "id": "5e9cad47d175",
+      "category": "reliability",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (whatsapp-bot/src/services/conversationRetention.service.js:118)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
+      "file": "whatsapp-bot/src/services/conversationRetention.service.js",
+      "line": 118,
       "evidence": {
         "kind": "log-only"
       },
@@ -6876,54 +7062,54 @@
       "blocking": false
     },
     {
-      "id": "95bbc4d25cb9",
+      "id": "11111af9f89b",
       "category": "reliability",
-      "subcategory": "exception-empty",
-      "severity": "high",
-      "confidence": "high",
-      "status": "detected",
-      "title": "Catch vacío (whatsapp-bot/src/services/inbound-media.service.js:180)",
-      "description": "El error se traga sin registro ni rethrow.",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (whatsapp-bot/src/services/inbound-media.service.js:191)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
       "file": "whatsapp-bot/src/services/inbound-media.service.js",
-      "line": 180,
+      "line": 191,
       "evidence": {
-        "kind": "empty"
+        "kind": "log-only"
       },
-      "recommendation": "Registrar con contexto, traducir a un error de dominio o relanzar.",
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
       "blocking": false
     },
     {
-      "id": "cc665dbf3d42",
+      "id": "612f48f56e3c",
       "category": "reliability",
-      "subcategory": "exception-empty",
-      "severity": "high",
-      "confidence": "high",
-      "status": "detected",
-      "title": "Catch vacío (whatsapp-bot/src/services/inbound-media.service.js:175)",
-      "description": "El error se traga sin registro ni rethrow.",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (whatsapp-bot/src/services/inbound-media.service.js:175)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
       "file": "whatsapp-bot/src/services/inbound-media.service.js",
       "line": 175,
       "evidence": {
-        "kind": "empty"
+        "kind": "log-only"
       },
-      "recommendation": "Registrar con contexto, traducir a un error de dominio o relanzar.",
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
       "blocking": false
     },
     {
-      "id": "fd2fcf98ea00",
+      "id": "f16783ece002",
       "category": "reliability",
-      "subcategory": "exception-empty",
-      "severity": "high",
-      "confidence": "high",
-      "status": "detected",
-      "title": "Catch vacío (whatsapp-bot/src/services/inbound-media.service.js:187)",
-      "description": "El error se traga sin registro ni rethrow.",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (whatsapp-bot/src/services/inbound-media.service.js:182)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
       "file": "whatsapp-bot/src/services/inbound-media.service.js",
-      "line": 187,
+      "line": 182,
       "evidence": {
-        "kind": "empty"
+        "kind": "log-only"
       },
-      "recommendation": "Registrar con contexto, traducir a un error de dominio o relanzar.",
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
       "blocking": false
     },
     {
@@ -6945,20 +7131,20 @@
       "blocking": false
     },
     {
-      "id": "2ac4f1532332",
+      "id": "1db9fb15c534",
       "category": "reliability",
-      "subcategory": "exception-empty",
-      "severity": "high",
-      "confidence": "high",
-      "status": "detected",
-      "title": "Catch vacío (whatsapp-bot/src/services/outbound-agent-media.service.js:91)",
-      "description": "El error se traga sin registro ni rethrow.",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (whatsapp-bot/src/services/outbound-agent-media.service.js:91)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
       "file": "whatsapp-bot/src/services/outbound-agent-media.service.js",
       "line": 91,
       "evidence": {
-        "kind": "empty"
+        "kind": "log-only"
       },
-      "recommendation": "Registrar con contexto, traducir a un error de dominio o relanzar.",
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
       "blocking": false
     },
     {
@@ -6979,20 +7165,20 @@
       "blocking": false
     },
     {
-      "id": "061ef710263a",
+      "id": "1f6a1294bd19",
       "category": "reliability",
-      "subcategory": "exception-empty",
-      "severity": "high",
-      "confidence": "high",
-      "status": "detected",
-      "title": "Catch vacío (whatsapp-bot/src/services/twilio-inbound-pipeline.js:67)",
-      "description": "El error se traga sin registro ni rethrow.",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (whatsapp-bot/src/services/twilio-inbound-pipeline.js:67)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
       "file": "whatsapp-bot/src/services/twilio-inbound-pipeline.js",
       "line": 67,
       "evidence": {
-        "kind": "empty"
+        "kind": "log-only"
       },
-      "recommendation": "Registrar con contexto, traducir a un error de dominio o relanzar.",
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
       "blocking": false
     },
     {
@@ -7049,37 +7235,37 @@
       "blocking": false
     },
     {
-      "id": "333a5168af3a",
+      "id": "77677f5fcc1e",
       "category": "reliability",
-      "subcategory": "exception-empty",
-      "severity": "high",
-      "confidence": "high",
-      "status": "detected",
-      "title": "Catch vacío (whatsapp-bot/src/utils/inbound-media-storage.js:31)",
-      "description": "El error se traga sin registro ni rethrow.",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (whatsapp-bot/src/utils/inbound-media-storage.js:31)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
       "file": "whatsapp-bot/src/utils/inbound-media-storage.js",
       "line": 31,
       "evidence": {
-        "kind": "empty"
+        "kind": "log-only"
       },
-      "recommendation": "Registrar con contexto, traducir a un error de dominio o relanzar.",
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
       "blocking": false
     },
     {
-      "id": "c41502df0769",
+      "id": "d393953fc39b",
       "category": "reliability",
-      "subcategory": "exception-empty",
-      "severity": "high",
-      "confidence": "high",
-      "status": "detected",
-      "title": "Catch vacío (whatsapp-bot/src/utils/perf-timer.js:61)",
-      "description": "El error se traga sin registro ni rethrow.",
+      "subcategory": "exception-log-only",
+      "severity": "medium",
+      "confidence": "low",
+      "status": "requires-review",
+      "title": "Catch solo registra (whatsapp-bot/src/utils/perf-timer.js:61)",
+      "description": "Posible log-and-continue. Verificar que sea intencional.",
       "file": "whatsapp-bot/src/utils/perf-timer.js",
       "line": 61,
       "evidence": {
-        "kind": "empty"
+        "kind": "log-only"
       },
-      "recommendation": "Registrar con contexto, traducir a un error de dominio o relanzar.",
+      "recommendation": "Relanzar cuando el llamador tiene que observar el fallo.",
       "blocking": false
     },
     {
@@ -7245,35 +7431,6 @@
       "blocking": false
     },
     {
-      "id": "a3078d7dde3e",
-      "category": "solid",
-      "subcategory": "srp",
-      "severity": "medium",
-      "confidence": "low",
-      "status": "suspected",
-      "title": "Posible violación de SRP",
-      "description": "Señales de responsabilidad=3, métodos≈10, dominios=['twilio', 'billing', 'monitoring']. Heurística: no bloquea.",
-      "file": "whatsapp-bot/src/monitoring/whatsapp-billing-cache.js",
-      "line": null,
-      "evidence": {
-        "responsibility_signals": 3,
-        "domains": [
-          "twilio",
-          "billing",
-          "monitoring"
-        ],
-        "methods": 10,
-        "direct_sql": true,
-        "externals": [
-          "twilio",
-          "fetch"
-        ],
-        "layer": "monitoring"
-      },
-      "recommendation": "Confirmar la mezcla y extraer colaboradores si las responsabilidades son independientes.",
-      "blocking": false
-    },
-    {
       "id": "03d57b062da5",
       "category": "solid",
       "subcategory": "srp",
@@ -7312,7 +7469,7 @@
       "confidence": "low",
       "status": "suspected",
       "title": "Posible violación de SRP",
-      "description": "Señales de responsabilidad=4, métodos≈30, dominios=['conversation', 'twilio', 'handoff', 'takeover', 'auth', 'media', 'session']. Heurística: no bloquea.",
+      "description": "Señales de responsabilidad=4, métodos≈31, dominios=['conversation', 'twilio', 'handoff', 'takeover', 'auth', 'media', 'session']. Heurística: no bloquea.",
       "file": "whatsapp-bot/src/services/conversation-inbox.service.js",
       "line": null,
       "evidence": {
@@ -7326,39 +7483,8 @@
           "media",
           "session"
         ],
-        "methods": 30,
+        "methods": 31,
         "direct_sql": false,
-        "externals": [
-          "twilio"
-        ],
-        "layer": "services"
-      },
-      "recommendation": "Confirmar la mezcla y extraer colaboradores si las responsabilidades son independientes.",
-      "blocking": false
-    },
-    {
-      "id": "925aed2b0f9c",
-      "category": "solid",
-      "subcategory": "srp",
-      "severity": "medium",
-      "confidence": "low",
-      "status": "suspected",
-      "title": "Posible violación de SRP",
-      "description": "Señales de responsabilidad=3, métodos≈21, dominios=['conversation', 'twilio', 'flow', 'handoff', 'session', 'monitoring']. Heurística: no bloquea.",
-      "file": "whatsapp-bot/src/services/conversation-reentry.service.js",
-      "line": null,
-      "evidence": {
-        "responsibility_signals": 3,
-        "domains": [
-          "conversation",
-          "twilio",
-          "flow",
-          "handoff",
-          "session",
-          "monitoring"
-        ],
-        "methods": 21,
-        "direct_sql": true,
         "externals": [
           "twilio"
         ],
@@ -7386,35 +7512,6 @@
       "blocking": false
     },
     {
-      "id": "ac5b5ffb258d",
-      "category": "solid",
-      "subcategory": "srp",
-      "severity": "medium",
-      "confidence": "low",
-      "status": "suspected",
-      "title": "Posible violación de SRP",
-      "description": "Señales de responsabilidad=3, métodos≈14, dominios=['conversation', 'auth', 'media', 'session', 'retention', 'monitoring']. Heurística: no bloquea.",
-      "file": "whatsapp-bot/src/services/conversationRetention.service.js",
-      "line": null,
-      "evidence": {
-        "responsibility_signals": 3,
-        "domains": [
-          "conversation",
-          "auth",
-          "media",
-          "session",
-          "retention",
-          "monitoring"
-        ],
-        "methods": 14,
-        "direct_sql": true,
-        "externals": [],
-        "layer": "services"
-      },
-      "recommendation": "Confirmar la mezcla y extraer colaboradores si las responsabilidades son independientes.",
-      "blocking": false
-    },
-    {
       "id": "f12feb5b9801",
       "category": "solid",
       "subcategory": "ocp",
@@ -7430,65 +7527,6 @@
         "type_ifs": 7
       },
       "recommendation": "Extraer una estrategia solo si la ramificación sigue creciendo.",
-      "blocking": false
-    },
-    {
-      "id": "e27b53d6f12e",
-      "category": "solid",
-      "subcategory": "srp",
-      "severity": "medium",
-      "confidence": "low",
-      "status": "suspected",
-      "title": "Posible violación de SRP",
-      "description": "Señales de responsabilidad=3, métodos≈15, dominios=['conversation', 'sheet', 'auth']. Heurística: no bloquea.",
-      "file": "whatsapp-bot/src/services/googleSheets.service.js",
-      "line": null,
-      "evidence": {
-        "responsibility_signals": 3,
-        "domains": [
-          "conversation",
-          "sheet",
-          "auth"
-        ],
-        "methods": 15,
-        "direct_sql": true,
-        "externals": [
-          "googleapis"
-        ],
-        "layer": "services"
-      },
-      "recommendation": "Confirmar la mezcla y extraer colaboradores si las responsabilidades son independientes.",
-      "blocking": false
-    },
-    {
-      "id": "2b531b20c91c",
-      "category": "solid",
-      "subcategory": "srp",
-      "severity": "medium",
-      "confidence": "low",
-      "status": "suspected",
-      "title": "Posible violación de SRP",
-      "description": "Señales de responsabilidad=3, métodos≈11, dominios=['conversation', 'twilio', 'webhook', 'auth', 'media']. Heurística: no bloquea.",
-      "file": "whatsapp-bot/src/services/inbound-media.service.js",
-      "line": null,
-      "evidence": {
-        "responsibility_signals": 3,
-        "domains": [
-          "conversation",
-          "twilio",
-          "webhook",
-          "auth",
-          "media"
-        ],
-        "methods": 11,
-        "direct_sql": true,
-        "externals": [
-          "twilio",
-          "fetch"
-        ],
-        "layer": "services"
-      },
-      "recommendation": "Confirmar la mezcla y extraer colaboradores si las responsabilidades son independientes.",
       "blocking": false
     },
     {
@@ -7586,91 +7624,48 @@
       "confidence": "high",
       "status": "detected",
       "title": "Presencia de SQL por capa",
-      "description": "Archivos con SQL o query(), agrupados por capa. query() en services es informativo hasta DIN-553.",
+      "description": "Archivos con SQL o query(), agrupados por capa. Services no importan query() (DIN-553).",
       "file": null,
       "line": null,
       "evidence": {
         "counts_by_layer": {
-          "api": 2,
+          "api": 1,
           "components": 5,
           "db": 3,
-          "hooks": 1,
-          "middleware": 1,
-          "monitoring": 5,
-          "other": 2,
+          "monitoring": 3,
           "pages": 1,
-          "repositories": 13,
-          "routes": 1,
-          "services": 14,
-          "utils": 9
+          "repositories": 16,
+          "services": 6
         },
         "executable_by_layer": {
-          "api": 2,
+          "api": 1,
           "components": 5,
           "db": 3,
-          "hooks": 1,
-          "middleware": 1,
-          "monitoring": 5,
-          "other": 2,
+          "monitoring": 3,
           "pages": 1,
-          "repositories": 13,
-          "routes": 1,
-          "services": 14,
-          "utils": 9
+          "repositories": 16,
+          "services": 6
         }
       },
       "recommendation": "Concentrar el SQL ejecutable en repositories.",
       "blocking": false
     },
     {
-      "id": "0e58183a72b9",
+      "id": "6a99ba7e2b94",
       "category": "sql",
       "subcategory": "sql-interpolation",
-      "severity": "high",
-      "confidence": "medium",
+      "severity": "low",
+      "confidence": "low",
       "status": "requires-review",
-      "title": "Interpolación de SQL entre comillas",
-      "description": "Un template SQL mete ${} dentro de un literal. Revisar inyección.",
-      "file": "whatsapp-bot/src/db/migration-runner.js",
-      "line": null,
-      "evidence": {
-        "quoted": 1
-      },
-      "recommendation": "Usar parámetros bind en lugar de interpolar valores.",
-      "blocking": false
-    },
-    {
-      "id": "c4c602032a64",
-      "category": "sql",
-      "subcategory": "sql-outside-repository",
-      "severity": "high",
-      "confidence": "medium",
-      "status": "detected",
-      "title": "SQL ejecutable fuera de repositories",
-      "description": "La capa middleware ejecuta SQL o query().",
-      "file": "whatsapp-bot/src/middleware/conversation-search-rate-limit.middleware.js",
-      "line": null,
-      "evidence": {
-        "layer": "middleware"
-      },
-      "recommendation": "Mover el acceso a un repository.",
-      "blocking": false
-    },
-    {
-      "id": "b7c87244462a",
-      "category": "sql",
-      "subcategory": "sql-interpolation",
-      "severity": "high",
-      "confidence": "medium",
-      "status": "requires-review",
-      "title": "Interpolación de SQL entre comillas",
-      "description": "Un template SQL mete ${} dentro de un literal. Revisar inyección.",
+      "title": "SQL con interpolación dinámica",
+      "description": "Hay ${} dentro de un template que contiene SQL. Confirmar que el fragmento sea estático.",
       "file": "whatsapp-bot/src/monitoring/monitoring-metrics.repository.js",
       "line": null,
       "evidence": {
-        "quoted": 16
+        "runtime": 0,
+        "other": 3
       },
-      "recommendation": "Usar parámetros bind en lugar de interpolar valores.",
+      "recommendation": "Dejar en el template solo fragmentos cerrados o listas de parámetros.",
       "blocking": false
     },
     {
@@ -7692,7 +7687,7 @@
       "blocking": false
     },
     {
-      "id": "ebbb1eb40f92",
+      "id": "805e85414a8e",
       "category": "sql",
       "subcategory": "sql-interpolation",
       "severity": "low",
@@ -7700,47 +7695,13 @@
       "status": "requires-review",
       "title": "SQL con interpolación dinámica",
       "description": "Hay ${} dentro de un template que contiene SQL. Confirmar que el fragmento sea estático.",
-      "file": "whatsapp-bot/src/monitoring/webhook-events.service.js",
+      "file": "whatsapp-bot/src/repositories/audit-log.repository.js",
       "line": null,
       "evidence": {
         "runtime": 0,
-        "other": 1
+        "other": 3
       },
       "recommendation": "Dejar en el template solo fragmentos cerrados o listas de parámetros.",
-      "blocking": false
-    },
-    {
-      "id": "4924833c3e57",
-      "category": "sql",
-      "subcategory": "sql-interpolation",
-      "severity": "high",
-      "confidence": "medium",
-      "status": "requires-review",
-      "title": "Interpolación de SQL entre comillas",
-      "description": "Un template SQL mete ${} dentro de un literal. Revisar inyección.",
-      "file": "whatsapp-bot/src/monitoring/whatsapp-billing.repository.js",
-      "line": null,
-      "evidence": {
-        "quoted": 2
-      },
-      "recommendation": "Usar parámetros bind en lugar de interpolar valores.",
-      "blocking": false
-    },
-    {
-      "id": "1dbfe79725ab",
-      "category": "sql",
-      "subcategory": "sql-interpolation",
-      "severity": "high",
-      "confidence": "medium",
-      "status": "requires-review",
-      "title": "Interpolación de SQL entre comillas",
-      "description": "Un template SQL mete ${} dentro de un literal. Revisar inyección.",
-      "file": "whatsapp-bot/src/monitoring/whatsapp-daily-metrics.js",
-      "line": null,
-      "evidence": {
-        "quoted": 17
-      },
-      "recommendation": "Usar parámetros bind en lugar de interpolar valores.",
       "blocking": false
     },
     {
@@ -7891,16 +7852,16 @@
       "id": "a81d9dd123ad",
       "category": "sql",
       "subcategory": "sql-interpolation",
-      "severity": "medium",
-      "confidence": "medium",
+      "severity": "low",
+      "confidence": "low",
       "status": "requires-review",
       "title": "SQL con interpolación dinámica",
       "description": "Hay ${} dentro de un template que contiene SQL. Confirmar que el fragmento sea estático.",
       "file": "whatsapp-bot/src/repositories/flow-catalog.repository.js",
       "line": null,
       "evidence": {
-        "runtime": 3,
-        "other": 4
+        "runtime": 0,
+        "other": 6
       },
       "recommendation": "Dejar en el template solo fragmentos cerrados o listas de parámetros.",
       "blocking": false
@@ -7921,23 +7882,6 @@
         "other": 3
       },
       "recommendation": "Dejar en el template solo fragmentos cerrados o listas de parámetros.",
-      "blocking": false
-    },
-    {
-      "id": "e9a0d3faa526",
-      "category": "sql",
-      "subcategory": "sql-outside-repository",
-      "severity": "high",
-      "confidence": "medium",
-      "status": "detected",
-      "title": "SQL ejecutable fuera de repositories",
-      "description": "La capa routes ejecuta SQL o query().",
-      "file": "whatsapp-bot/src/routes/flow-management.routes.js",
-      "line": null,
-      "evidence": {
-        "layer": "routes"
-      },
-      "recommendation": "Mover el acceso a un repository.",
       "blocking": false
     }
   ]

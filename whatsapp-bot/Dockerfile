@@ -7,7 +7,12 @@ RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit
 
 COPY . .
 
+RUN mkdir -p /app/data \
+    && chown -R node:node /app
+
 ENV NODE_ENV=production
+
+USER node
 
 EXPOSE 3000
 

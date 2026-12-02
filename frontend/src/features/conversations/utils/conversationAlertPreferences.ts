@@ -13,7 +13,7 @@ export function getConversationAlertsEnabled(): boolean {
 export function setConversationAlertsEnabled(enabled: boolean): void {
   try {
     localStorage.setItem(ENABLED_KEY, enabled ? 'true' : 'false');
-  } catch {
-    // ignore storage failures
+  } catch (error) {
+    console.warn('[conversation-alerts] localStorage write failed', error);
   }
 }

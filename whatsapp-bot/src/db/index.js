@@ -91,8 +91,8 @@ export async function withTransaction(fn) {
   } catch (err) {
     try {
       await transaction.rollback();
-    } catch {
-      /* ignore rollback errors */
+    } catch (rollbackError) {
+      console.warn(`[db] rollback failed: ${rollbackError?.message || rollbackError}`);
     }
     throw err;
   }

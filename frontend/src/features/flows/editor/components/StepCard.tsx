@@ -9,7 +9,7 @@ import {
   Typography,
 } from '@mui/material';
 import { MoreVert } from '@mui/icons-material';
-import type { ConversationStep } from '../model/conversationViewModel';
+import type { ConversationResponseKind, ConversationStep } from '../model/conversationViewModel';
 import type { ConversationValidationIssue } from '../model/conversationValidation';
 import { issuesForResponse, issuesForStep, issuesForPreservedTransitions } from '../model/conversationValidation';
 import { EmptyResponsesState } from './EmptyResponsesState';
@@ -30,7 +30,7 @@ export interface StepCardProps {
   onDelete: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
-  onAddResponse: (kind: import('../model/conversationViewModel').ConversationResponseKind) => void;
+  onAddResponse: (kind: ConversationResponseKind) => void;
   onUpdateResponseValues: (responseUiId: string, values: string[]) => void;
   onDeleteResponse: (responseUiId: string) => void;
   onSetResponseDestination: (responseUiId: string, targetId: string) => void;

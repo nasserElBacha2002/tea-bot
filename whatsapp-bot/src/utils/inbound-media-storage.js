@@ -28,7 +28,9 @@ export async function writeInboundMediaObject(rootDir, storageKey, buffer) {
   await fs.rename(part, absolute);
   const stat = await fs.stat(absolute);
   if (!stat.isFile() || stat.size !== buffer.length) {
-    await fs.unlink(absolute).catch(() => {});
+    await fs.unlink(absolute).catch((error) => {
+      console.warn(`[inbound-media] unlink after verify failed: ${error?.message || error}`);
+    });
     throw new Error('store_fs_verify_failed');
   }
   return absolute;

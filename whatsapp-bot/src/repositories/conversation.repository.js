@@ -349,6 +349,13 @@ class ConversationRepository {
     return ready;
   }
 
+  async getReentryColumnLength() {
+    const { rows } = await query(
+      `SELECT COL_LENGTH('dbo.conversations', 'reentry_json') AS column_length`,
+    );
+    return rows[0]?.column_length;
+  }
+
   async hasClosureOutcomeColumns() {
     if (this._closureOutcomeColumns === true) return true;
     const { rows } = await query(

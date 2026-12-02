@@ -32,7 +32,7 @@ Los scanners viven en `scripts/audit/framework/scanners/`. No modifican la app. 
 | --- | --- |
 | Reglas de capa (controllers/routes → db o repositories, services → controllers/routes, repositories → controllers/twilio/services, components/pages → `axios`, backend ↔ frontend) | Bloquean siempre. No se guardan en el baseline (`scripts/audit/config/audit-policy.json`, `never_baseline_tools`). Una violación nueva no se puede tapar regenerando el baseline. |
 | Excepción de arquitectura | `scripts/audit/config/audit-architecture.json`, con `expires_at`. Vencida, la regla vuelve a bloquear. Hoy cubre dos imports previos de `axios` (`isAxiosError` / `isCancel`) porque este ticket no cambia la app. |
-| `services` que importan `query` desde `db` | Informativo hasta DIN-553. Sí puede quedar en el baseline. |
+| `services` que importan `query` desde `db` | Bloquea (DIN-553). No se guarda en el baseline. |
 | Funciones de más de 80 líneas, CC ≥ 25 y más de 6 parámetros, por archivo | Baseline progresivo, tolerancia 0. Las mide `function_metrics.mjs` con ESLint (`complexity`, `max-lines-per-function`, `max-params`, `max-depth`, `max-statements`). |
 | Score god-class por archivo (watch 9 / medium 14 / high 20) | Baseline progresivo, tolerancia 0, a partir del umbral watch. |
 | Catch vacío | Baseline progresivo, tolerancia 0. |

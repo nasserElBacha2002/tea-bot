@@ -70,9 +70,17 @@ test('templates queda como limitación explícita', () => {
 });
 
 test('SQL de métricas usa bind $3 para la zona AR, sin interpolar el literal', () => {
-  const src = readFileSync(fileURLToPath(new URL('./whatsapp-daily-metrics.js', import.meta.url)), 'utf8');
+  const serviceSrc = readFileSync(
+    fileURLToPath(new URL('./whatsapp-daily-metrics.js', import.meta.url)),
+    'utf8',
+  );
+  const repositorySrc = readFileSync(
+    fileURLToPath(new URL('../repositories/whatsapp-daily-metrics.repository.js', import.meta.url)),
+    'utf8',
+  );
   assert.equal(ARGENTINA_PRESENTATION_TZ, 'Argentina Standard Time');
-  assert.equal(src.includes("N'${ARGENTINA_PRESENTATION_TZ}'"), false);
-  assert.match(src, /AT TIME ZONE \$3/);
-  assert.match(src, /withArgentinaTz\(\[asOf, days\]\)/);
+  assert.equal(serviceSrc.includes("N'${ARGENTINA_PRESENTATION_TZ}'"), false);
+  assert.equal(repositorySrc.includes("N'${ARGENTINA_PRESENTATION_TZ}'"), false);
+  assert.match(repositorySrc, /AT TIME ZONE \$3/);
+  assert.match(serviceSrc, /withArgentinaTz\(\[asOf, days\]\)/);
 });
