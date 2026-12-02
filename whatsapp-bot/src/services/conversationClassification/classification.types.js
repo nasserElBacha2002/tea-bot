@@ -7,29 +7,22 @@
  */
 
 /**
- * @typedef {
- *   'informes' | 'charla' | 'aranceles' | 'inscripcion' | 'becas' | 'certificado' | 'diploma'
- *   | 'secretaria' | 'administracion' | 'direccion' | 'archivo' | 'rrhh' | 'prensa'
- *   | 'ubicacion' | 'visita' | 'otro' | null
- * } ClassificationSpecificReason
+ * @typedef {'informes' | 'charla' | 'aranceles' | 'inscripcion' | 'becas' | 'certificado' | 'diploma' | 'secretaria' | 'administracion' | 'direccion' | 'archivo' | 'rrhh' | 'prensa' | 'ubicacion' | 'visita' | 'otro' | null} ClassificationSpecificReason
  */
 
 /**
- * @typedef {
- *   'explicit_track' | 'node_route' | 'transition_trail' | 'message_rules'
- *   | 'legacy_inference' | 'manual' | 'fallback'
- * } ClassificationSource
+ * @typedef {'explicit_track' | 'node_route' | 'transition_trail' | 'message_rules' | 'legacy_inference' | 'manual' | 'fallback'} ClassificationSource
  */
 
 /**
  * @typedef {Object} ConversationClassification
  * @property {string | null} primaryQuery
- * @property {ClassificationModality} modality
- * @property {ClassificationProgramType} programType
+ * @property {string | null} modality
+ * @property {string | null} programType
  * @property {string | null} programName
- * @property {ClassificationSpecificReason} specificReason
+ * @property {string | null} specificReason
  * @property {string | null} responsibleArea
- * @property {ClassificationSource} source
+ * @property {string} source
  * @property {number} confidence
  * @property {string | null} matchedRule
  * @property {string | null} matchedNode

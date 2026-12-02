@@ -4,6 +4,10 @@ import { deleteDeliveryStatusForConversationIds } from '../monitoring/monitoring
 import { enqueuePendingStorageDeletes } from './retention-pending-storage.repository.js';
 import { clampRetentionBatchSize } from '../utils/conversation-retention.js';
 import { isManualTakeoverEnabled } from '../utils/manual-takeover-flag.js';
+import { createHttpAppError } from '../utils/http-app-error.js';
+
+/** @typedef {import('../types/persistence-options.js').RetentionBatchOptions} RetentionBatchOptions */
+/** @typedef {import('../types/persistence-options.js').TransactionOptions} TransactionOptions */
 
 function canonicalAgentId(value) {
   if (value == null) return null;
@@ -65,7 +69,9 @@ class ConversationRepository {
     return mapRow(rows[0]);
   }
 
-  async findById(id, { transaction } = {}) {
+  async findById(id, options = {}) {
+
+    const { transaction } = options;
     const { rows } = await query(
       'SELECT TOP (1) * FROM dbo.conversations WHERE id = $1',
       [id],
@@ -74,7 +80,9 @@ class ConversationRepository {
     return mapRow(rows[0]);
   }
 
-  async findByIdForUpdate(id, { transaction } = {}) {
+  async findByIdForUpdate(id, options = {}) {
+
+    const { transaction } = options;
     const { rows } = await query(
       `SELECT TOP (1) * FROM dbo.conversations WITH (UPDLOCK, ROWLOCK)
        WHERE id = $1`,
@@ -297,10 +305,11 @@ class ConversationRepository {
       if (await this.hasStatusVersionColumn()) {
         fields.push('status_version = status_version + 1');
       } else if (isManualTakeoverEnabled()) {
-        const error = new Error('La migración 009 es obligatoria mientras la toma manual está activa.');
-        error.code = 'TAKEOVER_SCHEMA_REQUIRED';
-        error.httpStatus = 503;
-        throw error;
+        throw createHttpAppError(
+          'TAKEOVER_SCHEMA_REQUIRED',
+          'La migración 009 es obligatoria mientras la toma manual está activa.',
+          503,
+        );
       }
     }
 
@@ -386,19 +395,21 @@ class ConversationRepository {
   async assertTakeoverSchema() {
     const column = await this.describeStatusVersionColumn();
     if (!column || column.typeName !== 'int' || column.nullable) {
-      const error = new Error('La migración 009 no está aplicada: status_version debe ser INT NOT NULL.');
-      error.code = 'TAKEOVER_SCHEMA_REQUIRED';
-      error.httpStatus = 503;
-      throw error;
+      throw createHttpAppError(
+        'TAKEOVER_SCHEMA_REQUIRED',
+        'La migración 009 no está aplicada: status_version debe ser INT NOT NULL.',
+        503,
+      );
     }
     const { rows } = await query(
       `SELECT OBJECT_ID(N'dbo.conversation_operation_requests', N'U') AS object_id`,
     );
     if (!rows[0]?.object_id) {
-      const error = new Error('La migración 009 no está aplicada: falta conversation_operation_requests.');
-      error.code = 'TAKEOVER_SCHEMA_REQUIRED';
-      error.httpStatus = 503;
-      throw error;
+      throw createHttpAppError(
+        'TAKEOVER_SCHEMA_REQUIRED',
+        'La migración 009 no está aplicada: falta conversation_operation_requests.',
+        503,
+      );
     }
     this._statusVersionColumn = true;
   }
@@ -453,6 +464,7 @@ class ConversationRepository {
    * @param {number} [filters.limit]
    * @param {number} [filters.offset]
    * @param {string} [filters.sort]
+   * @param {boolean} [filters.reentryPending]
    */
   _buildListWhere(filters, values) {
     const clauses = ['1 = 1'];
@@ -544,7 +556,12 @@ class ConversationRepository {
    * El DELETE revalida el cutoff para no borrar actividad nueva (cierra TOCTOU).
    * UPDLOCK + READPAST: no espera filas que inbound está actualizando.
    */
-  async listInactiveBatchIdsBefore(cutoff, { limit = 100, transaction } = {}) {
+  /**
+   * @param {Date | string} cutoff
+   * @param {TransactionOptions & { limit?: number }} [options]
+   */
+  async listInactiveBatchIdsBefore(cutoff, options = {}) {
+    const { limit = 100, transaction } = options;
     const safeLimit = clampRetentionBatchSize(limit);
     const { rows } = await query(
       `SELECT TOP ($2) id
@@ -558,7 +575,12 @@ class ConversationRepository {
     return (rows || []).map((row) => row.id);
   }
 
-  async deleteInactiveBatchBefore(cutoff, { limit = 100, transaction, attachmentRepo } = {}) {
+  /**
+   * @param {Date | string} cutoff
+   * @param {RetentionBatchOptions} [options]
+   */
+  async deleteInactiveBatchBefore(cutoff, options = {}) {
+    const { limit = 100, transaction, attachmentRepo } = options;
     if (transaction) {
       const batch = await this.deleteInactiveRetentionBatch(cutoff, {
         limit,
@@ -580,7 +602,12 @@ class ConversationRepository {
   /**
    * Un solo batch transaccional: candidatos, adjuntos, delivery_status y DELETE revalidado.
    */
-  async deleteInactiveRetentionBatch(cutoff, { limit = 100, transaction, attachmentRepo } = {}) {
+  /**
+   * @param {Date | string} cutoff
+   * @param {RetentionBatchOptions} options
+   */
+  async deleteInactiveRetentionBatch(cutoff, options = {}) {
+    const { limit = 100, transaction, attachmentRepo } = options;
     if (!transaction) {
       throw new Error('deleteInactiveRetentionBatch requires an active transaction');
     }
@@ -631,7 +658,8 @@ class ConversationRepository {
    * DELETE explícito por id (cleanup de tests / seed). No usar para retención.
    * Dependientes cascadian; audit_logs no tiene FK y se conservan.
    */
-  async deleteByIds(ids, { transaction } = {}) {
+  async deleteByIds(ids, options = {}) {
+    const { transaction } = options;
     const uniqueIds = [...new Set((ids || []).filter(Boolean))];
     if (uniqueIds.length === 0) return [];
 

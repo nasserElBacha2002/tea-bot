@@ -1,3 +1,4 @@
+/** @typedef {import('../types/persistence-options.js').TransactionOptions} TransactionOptions */
 import { query, parseJsonColumn } from '../db/index.js';
 import { withFencedWrite } from '../monitoring/inbound-lease.js';
 import {
@@ -37,7 +38,8 @@ function isUniqueViolation(error) {
 }
 
 class ConversationMessageRepository {
-  async createMessage(data, { transaction } = {}) {
+  async createMessage(data, options = {}) {
+    const { transaction } = options;
     return withFencedWrite(transaction, (tx) => this.insertMessage(data, tx));
   }
 
@@ -87,7 +89,9 @@ class ConversationMessageRepository {
     }
   }
 
-  async recordTurnEffect(provider, providerMessageId, effect, { transaction } = {}) {
+  async recordTurnEffect(provider, providerMessageId, effect, options = {}) {
+
+    const { transaction } = options;
     return withFencedWrite(transaction, async (tx) => {
       const existing = await this.findByProviderMessageId(provider, providerMessageId, { transaction: tx });
       if (!existing) return null;
@@ -104,7 +108,9 @@ class ConversationMessageRepository {
     });
   }
 
-  async findLatestSystemEvent(conversationId, eventName, { transaction } = {}) {
+  async findLatestSystemEvent(conversationId, eventName, options = {}) {
+
+    const { transaction } = options;
     const { rows } = await query(
       `SELECT TOP (1) * FROM dbo.conversation_messages
        WHERE conversation_id = $1
@@ -117,7 +123,9 @@ class ConversationMessageRepository {
     return mapRow(rows[0]);
   }
 
-  async findByProviderMessageId(provider, providerMessageId, { transaction } = {}) {
+  async findByProviderMessageId(provider, providerMessageId, options = {}) {
+
+    const { transaction } = options;
     const { rows } = await query(
       `SELECT TOP (1) * FROM dbo.conversation_messages
        WHERE provider = $1 AND provider_message_id = $2`,
@@ -127,7 +135,9 @@ class ConversationMessageRepository {
     return mapRow(rows[0]);
   }
 
-  async findById(messageId, { transaction } = {}) {
+  async findById(messageId, options = {}) {
+
+    const { transaction } = options;
     const { rows } = await query(
       `SELECT TOP (1) * FROM dbo.conversation_messages WHERE id = $1`,
       [messageId],
@@ -136,7 +146,9 @@ class ConversationMessageRepository {
     return mapRow(rows[0]);
   }
 
-  async findByClientRequestId(conversationId, clientRequestId, { transaction } = {}) {
+  async findByClientRequestId(conversationId, clientRequestId, options = {}) {
+
+    const { transaction } = options;
     const { rows } = await query(
       `SELECT TOP (1) *
        FROM dbo.conversation_messages
@@ -234,7 +246,8 @@ class ConversationMessageRepository {
    * Último «el bot retomará la atención». El evento es la señal; el texto
    * cubre filas viejas que tengan el mismo cuerpo.
    */
-  async findLatestReturnToBot(conversationId, { transaction } = {}) {
+  async findLatestReturnToBot(conversationId, options = {}) {
+    const { transaction } = options;
     const { rows } = await query(
       `SELECT TOP (1) *
        FROM dbo.conversation_messages
@@ -252,7 +265,8 @@ class ConversationMessageRepository {
   }
 
   /** Outbound estrictamente posteriores a un cierre. El propio system no entra. */
-  async listOutboundSince(conversationId, since, { transaction } = {}) {
+  async listOutboundSince(conversationId, since, options = {}) {
+    const { transaction } = options;
     const { rows } = await query(
       `SELECT *
        FROM dbo.conversation_messages

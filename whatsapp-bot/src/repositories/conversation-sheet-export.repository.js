@@ -255,6 +255,10 @@ class ConversationSheetExportRepository {
     return mapExportRow(rows[0]);
   }
 
+  /**
+   * @param {string} exportId
+   * @param {{ rawExportStatus?: string, rawExportKey?: string }} [patch]
+   */
   async updateRawExportState(exportId, { rawExportStatus, rawExportKey } = {}) {
     const fields = [];
     const values = [];

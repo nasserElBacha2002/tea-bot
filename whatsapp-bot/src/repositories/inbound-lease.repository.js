@@ -1,3 +1,4 @@
+/** @typedef {import('../types/persistence-options.js').TransactionOptions} TransactionOptions */
 import { query as defaultQuery } from '../db/index.js';
 
 const FENCE_SQL = `
@@ -10,7 +11,8 @@ UPDATE dbo.provider_webhook_events
 `;
 
 class InboundLeaseRepository {
-  async fenceProcessingEvent(lease, { transaction, query: dbQuery = defaultQuery } = {}) {
+  async fenceProcessingEvent(lease, options = {}) {
+    const { transaction, query: dbQuery } = options;
     const { rows } = await dbQuery(
       FENCE_SQL,
       [lease.id, lease.attempts],

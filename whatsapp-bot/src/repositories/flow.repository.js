@@ -6,6 +6,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import flowValidator from '../utils/flow-validator.js';
+import { createHttpAppError } from '../utils/http-app-error.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -460,11 +461,11 @@ class FlowRepository {
 
     const existing = await this.getDraft(flowId);
     if (existing && !overwriteDraft) {
-      const err = new Error(
-        `Ya existe un draft para "${flowId}". Envía overwriteDraft: true para reemplazarlo.`
+      throw createHttpAppError(
+        'CONFLICT',
+        `Ya existe un draft para "${flowId}". Envía overwriteDraft: true para reemplazarlo.`,
+        409,
       );
-      err.code = 'CONFLICT';
-      throw err;
     }
 
     const asDraft = {

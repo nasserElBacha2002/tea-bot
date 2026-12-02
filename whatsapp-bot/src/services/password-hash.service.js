@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import argon2 from 'argon2';
 import { validateArgon2idPhcStorageFormat } from './argon2-phc-validation.js';
 import { getAuthLimitConfig } from '../utils/auth-limit-config.js';
+import { createHttpAppError } from '../utils/http-app-error.js';
 
 /** Parámetros OWASP aprobados DIN-528 (KiB para memoryCost). */
 export const ARGON2_ID_PARAMS = Object.freeze({
@@ -63,9 +64,7 @@ async function acquireVerifySlot() {
     return;
   }
   if (waiters.length >= maxQueue) {
-    const err = new Error('password_verify_overloaded');
-    err.code = 'PASSWORD_VERIFY_BUSY';
-    throw err;
+    throw createHttpAppError('PASSWORD_VERIFY_BUSY', 'password_verify_overloaded', 503);
   }
   await new Promise((resolve) => {
     waiters.push(() => {

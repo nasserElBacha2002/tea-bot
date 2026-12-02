@@ -1,3 +1,4 @@
+/** @typedef {import('../types/persistence-options.js').TransactionOptions} TransactionOptions */
 import { query } from '../db/index.js';
 import { isPermanentInboundMediaFailure } from '../utils/inbound-media-policy.js';
 
@@ -30,7 +31,8 @@ function isUniqueViolation(error) {
 }
 
 class ConversationMessageAttachmentRepository {
-  async findByMessageId(messageId, { transaction } = {}) {
+  async findByMessageId(messageId, options = {}) {
+    const { transaction } = options;
     const { rows } = await query(
       `SELECT * FROM dbo.conversation_message_attachments
        WHERE message_id = $1
@@ -41,7 +43,9 @@ class ConversationMessageAttachmentRepository {
     return rows.map(mapRow);
   }
 
-  async findByMessageIds(messageIds, { transaction } = {}) {
+  async findByMessageIds(messageIds, options = {}) {
+
+    const { transaction } = options;
     const ids = [...new Set((messageIds || []).filter(Boolean))];
     if (!ids.length) return [];
     const placeholders = ids.map((_, index) => `$${index + 1}`).join(', ');
@@ -55,7 +59,9 @@ class ConversationMessageAttachmentRepository {
     return rows.map(mapRow);
   }
 
-  async findById(id, { transaction } = {}) {
+  async findById(id, options = {}) {
+
+    const { transaction } = options;
     const { rows } = await query(
       `SELECT TOP (1) * FROM dbo.conversation_message_attachments WHERE id = $1`,
       [id],
@@ -64,7 +70,9 @@ class ConversationMessageAttachmentRepository {
     return mapRow(rows[0]);
   }
 
-  async findByMessageIdAndOrdinal(messageId, ordinal, { transaction } = {}) {
+  async findByMessageIdAndOrdinal(messageId, ordinal, options = {}) {
+
+    const { transaction } = options;
     const { rows } = await query(
       `SELECT TOP (1) * FROM dbo.conversation_message_attachments
        WHERE message_id = $1 AND ordinal = $2`,
@@ -74,7 +82,9 @@ class ConversationMessageAttachmentRepository {
     return mapRow(rows[0]);
   }
 
-  async insertStored(data, { transaction } = {}) {
+  async insertStored(data, options = {}) {
+
+    const { transaction } = options;
     const {
       messageId,
       conversationId,
@@ -112,7 +122,9 @@ class ConversationMessageAttachmentRepository {
     return mapRow(rows[0]);
   }
 
-  async upsertPending(data, { transaction } = {}) {
+  async upsertPending(data, options = {}) {
+
+    const { transaction } = options;
     const {
       messageId,
       conversationId,
@@ -145,7 +157,9 @@ class ConversationMessageAttachmentRepository {
     }
   }
 
-  async tryAcquireForDownload(id, { expectedStatus, expectedRetryCount, transaction } = {}) {
+  async tryAcquireForDownload(id, options = {}) {
+
+    const { expectedStatus, expectedRetryCount, transaction } = options;
     const { rows } = await query(
       `DECLARE @updated TABLE (id UNIQUEIDENTIFIER);
        UPDATE dbo.conversation_message_attachments
@@ -164,7 +178,9 @@ class ConversationMessageAttachmentRepository {
     return mapRow(rows[0]);
   }
 
-  async listRetryableBatch(limit, maxRetries, { transaction } = {}) {
+  async listRetryableBatch(limit, maxRetries, options = {}) {
+
+    const { transaction } = options;
     const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 100);
     const { rows } = await query(
       `SELECT TOP (${safeLimit}) *
@@ -182,7 +198,9 @@ class ConversationMessageAttachmentRepository {
       .filter((row) => !isPermanentInboundMediaFailure(row.failureReason));
   }
 
-  async markStored(id, patch, { transaction } = {}) {
+  async markStored(id, patch, options = {}) {
+
+    const { transaction } = options;
     await query(
       `UPDATE dbo.conversation_message_attachments
        SET status = N'stored',
@@ -200,7 +218,9 @@ class ConversationMessageAttachmentRepository {
     return this.findById(id, { transaction });
   }
 
-  async markFailed(id, reason, { transaction, retryAt = null } = {}) {
+  async markFailed(id, reason, options = {}) {
+
+    const { transaction, retryAt } = options;
     await query(
       `UPDATE dbo.conversation_message_attachments
        SET status = N'failed',
@@ -214,7 +234,9 @@ class ConversationMessageAttachmentRepository {
     return this.findById(id, { transaction });
   }
 
-  async resetStuckDownloading(olderThanSeconds = 300, { transaction } = {}) {
+  async resetStuckDownloading(olderThanSeconds = 300, options = {}) {
+
+    const { transaction } = options;
     const { rows } = await query(
       `DECLARE @updated TABLE (id UNIQUEIDENTIFIER);
        UPDATE dbo.conversation_message_attachments
@@ -231,7 +253,9 @@ class ConversationMessageAttachmentRepository {
     return rows.map((row) => row.id);
   }
 
-  async listStoredKeysByConversationIds(conversationIds, { transaction } = {}) {
+  async listStoredKeysByConversationIds(conversationIds, options = {}) {
+
+    const { transaction } = options;
     if (!conversationIds?.length) return [];
     const placeholders = conversationIds.map((_, index) => `$${index + 1}`).join(', ');
     const { rows } = await query(

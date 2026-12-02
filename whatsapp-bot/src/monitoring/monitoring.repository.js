@@ -120,6 +120,17 @@ function leaseStaleSeconds(value) {
  * ahead of SQL Server by more than the lease, the loser of the insert would
  * reclaim the row the winner just took.
  */
+/**
+ * @param {{
+ *   provider: string,
+ *   eventType: string,
+ *   providerMessageId: string,
+ *   payloadJson: string,
+ *   maxAttempts: number,
+ *   staleSeconds?: number,
+ *   staleBefore?: Date,
+ * }} fields
+ */
 export async function acquireInboundProcessing({
   provider,
   eventType,
@@ -208,6 +219,10 @@ export async function acquireInboundProcessing({
  * un worker reclamado deja de coincidir y no pisa el resultado del nuevo dueño.
  * response_body (migración 010) guarda el TwiML para replay. Si la columna
  * no está, el cierre igual ocurre y el replay queda vacío.
+ */
+/**
+ * @param {string} id
+ * @param {{ attempts?: number, responseBody?: string | null }} [fields]
  */
 export async function markWebhookProcessed(id, { attempts, responseBody = null } = {}, dbQuery = query) {
   const storeResponse = await hasResponseBodyColumn(dbQuery);
@@ -544,7 +559,9 @@ export async function topDeliveryErrorCodes(since, limit = 5) {
  * Elimina estados de entrega ligados a mensajes de conversaciones que se retienen.
  * No borra SIDs huérfanos (callbacks que aún no tienen fila en conversation_messages).
  */
-export async function deleteDeliveryStatusForConversationIds(conversationIds, { transaction } = {}) {
+/** @param {string[]} conversationIds @param {import('../types/persistence-options.js').TransactionOptions} [options] */
+export async function deleteDeliveryStatusForConversationIds(conversationIds, options = {}) {
+  const { transaction } = options;
   const ids = [...new Set((conversationIds || []).filter(Boolean))];
   if (ids.length === 0) return 0;
   const placeholders = ids.map((_, index) => `$${index + 1}`).join(', ');
@@ -577,7 +594,9 @@ export async function patchRetentionJobAttemptSkip(jobName, { lastAttemptAt, las
   );
 }
 
-export async function upsertJobStatusRetentionOwner(jobName, fields, { ownerRunId } = {}) {
+/** @param {string} jobName @param {object} fields @param {{ ownerRunId?: string }} [options] */
+export async function upsertJobStatusRetentionOwner(jobName, fields, options = {}) {
+  const { ownerRunId } = options;
   const details = JSON.stringify({
     lastDeletedCount: fields.lastDeletedCount ?? null,
     lastRuntimeCleanupFailed: fields.lastRuntimeCleanupFailed ?? null,

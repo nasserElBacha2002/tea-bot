@@ -11,6 +11,7 @@ import {
 } from '../utils/conversation-reentry-policy.js';
 import { isManualTakeoverEnabled } from '../utils/manual-takeover-flag.js';
 import { assertExclusiveReturnAllowed } from './conversation-return-access.js';
+import { createHttpAppError } from '../utils/http-app-error.js';
 
 export { assertExclusiveReturnAllowed } from './conversation-return-access.js';
 import {
@@ -61,6 +62,7 @@ export class ConversationBotLifecycleService {
    *   runtimeSession?: typeof sessionService,
    *   runTransaction?: typeof withTransaction,
    *   logTransition?: typeof logAttentionTransition,
+   *   resolveResumeNodeKey?: typeof resolveResumeNodeKey,
    * }} [deps]
    */
   constructor(deps = {}) {
@@ -134,9 +136,7 @@ export class ConversationBotLifecycleService {
     const txResult = await this.runTransaction(async (transaction) => {
       const locked = await this.conversationRepo.findByIdForUpdate(conversationId, { transaction });
       if (!locked) {
-        const err = /** @type {Error & { code?: string }} */ (new Error('Conversation not found'));
-        err.code = 'NOT_FOUND';
-        throw err;
+        throw createHttpAppError('NOT_FOUND', 'Conversation not found', 404);
       }
 
       if (options.actor) {

@@ -1,3 +1,4 @@
+/** @typedef {import('../types/persistence-options.js').TransactionOptions} TransactionOptions */
 import { query, parseJsonColumn, isConversationDbEnabled } from '../db/index.js';
 
 function serializeJson(value) {
@@ -225,7 +226,9 @@ class FlowCatalogRepository {
     return rows[0]?.max_num ?? 0;
   }
 
-  async createVersion(data, { transaction } = {}) {
+  async createVersion(data, options = {}) {
+
+    const { transaction } = options;
     const {
       flowId,
       versionNumber,
@@ -256,7 +259,9 @@ class FlowCatalogRepository {
     return mapVersion(rows[0]);
   }
 
-  async updateVersion(versionId, patch, { transaction } = {}) {
+  async updateVersion(versionId, patch, options = {}) {
+
+    const { transaction } = options;
     const { assignments, values } = bindClosedAssignments(VERSION_PATCH_COLUMNS, patch);
     if (assignments.length === 0) return this.getVersionById(versionId);
     values.push(versionId);
@@ -269,7 +274,9 @@ class FlowCatalogRepository {
     return mapVersion(rows[0]);
   }
 
-  async archivePublishedVersions(flowId, excludingVersionId = null, { transaction } = {}) {
+  async archivePublishedVersions(flowId, excludingVersionId = null, options = {}) {
+
+    const { transaction } = options;
     if (excludingVersionId) {
       await query(
         `UPDATE dbo.flow_versions SET status = N'archived', archived_at = SYSUTCDATETIME()
@@ -287,7 +294,9 @@ class FlowCatalogRepository {
     );
   }
 
-  async deleteDraftVersion(versionId, { transaction } = {}) {
+  async deleteDraftVersion(versionId, options = {}) {
+
+    const { transaction } = options;
     await query(
       `DELETE t FROM dbo.flow_transitions t
        INNER JOIN dbo.flow_nodes n ON n.id = t.flow_node_id
@@ -345,7 +354,9 @@ class FlowCatalogRepository {
     return rows[0]?.c ?? 0;
   }
 
-  async createNode(data, { transaction } = {}) {
+  async createNode(data, options = {}) {
+
+    const { transaction } = options;
     const {
       flowVersionId,
       nodeKey,
@@ -377,7 +388,9 @@ class FlowCatalogRepository {
     return mapNode(rows[0]);
   }
 
-  async updateNode(nodeId, patch, { transaction } = {}) {
+  async updateNode(nodeId, patch, options = {}) {
+
+    const { transaction } = options;
     const { assignments, values } = bindClosedAssignments(NODE_PATCH_COLUMNS, patch);
     if (assignments.length === 0) return this.getNodeById(nodeId);
     assignments.push('updated_at = SYSUTCDATETIME()');
@@ -391,7 +404,9 @@ class FlowCatalogRepository {
     return mapNode(rows[0]);
   }
 
-  async deleteNode(nodeId, { transaction } = {}) {
+  async deleteNode(nodeId, options = {}) {
+
+    const { transaction } = options;
     await query('DELETE FROM dbo.flow_transitions WHERE flow_node_id = $1', [nodeId], {
       transaction,
     });
@@ -437,7 +452,9 @@ class FlowCatalogRepository {
     }));
   }
 
-  async createTransition(data, { transaction } = {}) {
+  async createTransition(data, options = {}) {
+
+    const { transaction } = options;
     const { flowNodeId, type, value = null, nextNodeKey, priority = 0, metadataJson = null } =
       data;
     const { rows } = await query(
@@ -459,7 +476,9 @@ class FlowCatalogRepository {
     return mapTransition(rows[0]);
   }
 
-  async updateTransition(transitionId, patch, { transaction } = {}) {
+  async updateTransition(transitionId, patch, options = {}) {
+
+    const { transaction } = options;
     const { assignments, values } = bindClosedAssignments(TRANSITION_PATCH_COLUMNS, patch);
     if (assignments.length === 0) return this.getTransitionById(transitionId);
     values.push(transitionId);
@@ -472,7 +491,9 @@ class FlowCatalogRepository {
     return mapTransition(rows[0]);
   }
 
-  async deleteTransition(transitionId, { transaction } = {}) {
+  async deleteTransition(transitionId, options = {}) {
+
+    const { transaction } = options;
     await query('DELETE FROM dbo.flow_transitions WHERE id = $1', [transitionId], { transaction });
   }
 
@@ -492,7 +513,9 @@ class FlowCatalogRepository {
     };
   }
 
-  async createSnapshot(versionId, snapshotJson, checksum, { transaction } = {}) {
+  async createSnapshot(versionId, snapshotJson, checksum, options = {}) {
+
+    const { transaction } = options;
     await query(
       `INSERT INTO dbo.flow_version_snapshots (flow_version_id, snapshot_json, checksum)
        VALUES ($1, $2, $3)`,
@@ -501,11 +524,8 @@ class FlowCatalogRepository {
     );
   }
 
-  async copyVersionContent(
-    baseVersionId,
-    targetVersionId,
-    { transaction, nodes: preloadedNodes, transitions: preloadedTransitions } = {},
-  ) {
+  async copyVersionContent(baseVersionId, targetVersionId, options = {}) {
+    const { transaction, nodes: preloadedNodes, transitions: preloadedTransitions } = options;
     const nodes = preloadedNodes ?? (await this.listNodes(baseVersionId));
     const transitions =
       preloadedTransitions ?? (await this.listTransitionsByVersion(baseVersionId));

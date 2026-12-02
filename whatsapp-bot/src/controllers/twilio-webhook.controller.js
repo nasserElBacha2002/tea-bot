@@ -14,6 +14,7 @@ import {
   finishInboundEvent,
   logInbound,
 } from '../monitoring/webhook-events.service.js';
+import { createHttpAppError } from '../utils/http-app-error.js';
 
 /**
  * Idempotencia del inbound Twilio. SQL es la autoridad, con o sin monitoreo.
@@ -52,6 +53,15 @@ function skippedResponse(gate) {
   return { httpStatus: 200, twiml: buildEmptyTwimlResponse() };
 }
 
+/**
+ * @param {{
+ *   flowId?: string,
+ *   body?: object,
+ *   processInbound?: Function,
+ *   begin?: Function,
+ *   finish?: Function,
+ * }} [deps]
+ */
 export async function settleTwilioInbound({
   flowId,
   body,
@@ -107,13 +117,15 @@ export async function settleTwilioInbound({
       processed = await processInbound(event, {
         perfContext,
         lease: gate?.id ? { id: gate.id, attempts: gate.attempts } : null,
-        inboundCapturedAt: gate?.receivedAt || null,
+        inboundCapturedAt: gate && 'receivedAt' in gate ? gate.receivedAt : null,
       });
     }
     if (processed?.kind === 'reply_indeterminate') {
-      const indeterminate = new Error(processed.reason || 'reply_indeterminate');
-      indeterminate.code = processed.reason || 'REPLY_INDETERMINATE';
-      throw indeterminate;
+      throw createHttpAppError(
+        processed.reason || 'REPLY_INDETERMINATE',
+        processed.reason || 'reply_indeterminate',
+        503,
+      );
     }
     const twiml = event.text ? twimlForTurn(processed) : buildEmptyTwimlResponse();
     const finished = await finish(gate, null, twiml);

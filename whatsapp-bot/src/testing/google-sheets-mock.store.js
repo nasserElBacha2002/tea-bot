@@ -53,8 +53,7 @@ export class GoogleSheetsMockStore {
       return { skipped: false, updatedRange: null, lostResponse: true, rowNumber };
     }
     if (this.simulateTimeoutAfterAppend) {
-      const err = new Error('timeout');
-      err.code = 'ETIMEDOUT';
+      const err = Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' });
       throw err;
     }
     return { skipped: false, updatedRange: `${tabName}!A${rowNumber}`, rowNumber };

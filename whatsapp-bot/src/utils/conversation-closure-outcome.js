@@ -27,16 +27,19 @@ export const SUCCESSFUL_EXPORT_STATUSES = Object.freeze([
   'confirmed',
 ]);
 
+/** @type {Set<string>} */
 const RESOLVED_STATUSES = new Set([
   CLOSURE_REASON_CODES.completed,
   CLOSURE_REASON_CODES.infoProvided,
 ]);
 
+/** @type {Set<string>} */
 const ESCALATED_STATUSES = new Set([
   CLOSURE_REASON_CODES.humanHandoff,
   CLOSURE_REASON_CODES.fallbackHandoff,
 ]);
 
+/** @type {Set<string>} */
 const UNRESOLVED_STATUSES = new Set([
   CLOSURE_REASON_CODES.abandoned,
   CLOSURE_REASON_CODES.inactivityTimeout,
@@ -69,6 +72,7 @@ export function buildSqlSuccessfulExportStatusInList() {
 /**
  * @param {string | null | undefined} finalStatus
  * @param {string | null | undefined} [contextReason]
+ * @returns {{ closureOutcome: string | null, closureReasonCode: string | null }}
  */
 export function classifyClosureFromFinalStatus(finalStatus, contextReason = null) {
   const reason = String(contextReason || '').trim().toLowerCase();

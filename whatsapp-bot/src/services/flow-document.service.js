@@ -314,11 +314,11 @@ class FlowDocumentService {
     }
     const existing = await flowCatalogRepository.getLatestDraftVersion(flowRow.id);
     if (existing && !overwriteDraft) {
-      const err = new Error(
+      throw flowAppError(
+        'CONFLICT',
         `Ya existe un borrador para "${flowKey}". Envía overwriteDraft: true para reemplazarlo.`,
+        409,
       );
-      err.code = 'CONFLICT';
-      throw err;
     }
 
     const version = await flowCatalogRepository.listVersions(flowRow.id);
@@ -419,16 +419,12 @@ class FlowDocumentService {
   async _getVersionDocumentByLabel(flowKey, versionParam) {
     const normalized = normalizeVersionParam(versionParam);
     if (!normalized) {
-      const err = new Error('No se encontró la versión solicitada del flujo.');
-      err.code = 'VERSION_NOT_FOUND';
-      throw err;
+      throw flowAppError('VERSION_NOT_FOUND', 'No se encontró la versión solicitada del flujo.', 404);
     }
 
     const flowRow = await this._getFlowRow(flowKey);
     if (!flowRow) {
-      const err = new Error('No se encontró el flujo solicitado.');
-      err.code = 'FLOW_NOT_FOUND';
-      throw err;
+      throw flowAppError('FLOW_NOT_FOUND', 'No se encontró el flujo solicitado.', 404);
     }
 
     const versions = await flowCatalogRepository.listVersions(flowRow.id);
@@ -439,9 +435,7 @@ class FlowDocumentService {
         String(v.versionNumber) === normalized.replace(/^v/i, ''),
     );
     if (!entry) {
-      const err = new Error('No se encontró la versión solicitada del flujo.');
-      err.code = 'VERSION_NOT_FOUND';
-      throw err;
+      throw flowAppError('VERSION_NOT_FOUND', 'No se encontró la versión solicitada del flujo.', 404);
     }
 
     const graph = await flowCatalogRepository.getVersionGraph(entry.id);
@@ -460,9 +454,7 @@ class FlowDocumentService {
     await this.ensureReady();
     const flowRow = await this._getFlowRow(flowKey);
     if (!flowRow) {
-      const err = new Error('No se encontró el flujo solicitado.');
-      err.code = 'FLOW_NOT_FOUND';
-      throw err;
+      throw flowAppError('FLOW_NOT_FOUND', 'No se encontró el flujo solicitado.', 404);
     }
 
     let version = await flowCatalogRepository.getLatestPublishedVersion(flowRow.id);
@@ -470,9 +462,7 @@ class FlowDocumentService {
       version = await flowCatalogRepository.getLatestDraftVersion(flowRow.id);
     }
     if (!version) {
-      const err = new Error('No se encontró la versión solicitada del flujo.');
-      err.code = 'VERSION_NOT_FOUND';
-      throw err;
+      throw flowAppError('VERSION_NOT_FOUND', 'No se encontró la versión solicitada del flujo.', 404);
     }
 
     const graph = await flowCatalogRepository.getVersionGraph(version.id);

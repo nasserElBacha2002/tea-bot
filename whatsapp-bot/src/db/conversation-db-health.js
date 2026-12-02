@@ -3,18 +3,13 @@ import {
   validateSqlServerEnv,
   pingDatabase,
 } from './index.js';
+import { createHttpAppError } from '../utils/http-app-error.js';
 
 const PERSISTENCE_MESSAGE =
   'No se pudo conectar con la base de datos de conversaciones. Verificá que SQL Server esté levantado y que las migraciones hayan sido aplicadas.';
 
 export function createPersistenceError(code, cause, message = PERSISTENCE_MESSAGE) {
-  const err = new Error(message);
-  err.code = code;
-  err.httpStatus = 503;
-  err.apiError = code;
-  err.apiMessage = message;
-  err.details = { cause };
-  return err;
+  return createHttpAppError(code, message, 503, { cause });
 }
 
 /**

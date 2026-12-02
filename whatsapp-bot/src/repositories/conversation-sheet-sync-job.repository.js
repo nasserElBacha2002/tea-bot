@@ -1,3 +1,4 @@
+/** @typedef {import('../types/persistence-options.js').TransactionOptions} TransactionOptions */
 import { query, isConversationDbEnabled } from '../db/index.js';
 
 const SYNC_JOB_LEASE_SECONDS = 120;
@@ -144,7 +145,8 @@ class ConversationSheetSyncJobRepository {
     return rows.map(mapRow);
   }
 
-  async claimForInlineSync(conversationId, syncKind, { jobGeneration, payloadHash } = {}) {
+  async claimForInlineSync(conversationId, syncKind, options = {}) {
+    const { jobGeneration, payloadHash } = options;
     if (!conversationId || !syncKind) return null;
     const { rows } = await query(
       `UPDATE dbo.conversation_sheet_sync_jobs
@@ -175,7 +177,8 @@ class ConversationSheetSyncJobRepository {
     return mapRow(rows[0]);
   }
 
-  async markCompleted(id, { ownerId, jobGeneration, payloadHash } = {}) {
+  async markCompleted(id, options = {}) {
+    const { ownerId, jobGeneration, payloadHash } = options;
     const values = [id];
     let where = 'WHERE id = $1';
     if (ownerId) {
@@ -203,7 +206,8 @@ class ConversationSheetSyncJobRepository {
     return mapRow(rows[0]);
   }
 
-  async markRetry(id, errorMessage, backoffSeconds, { ownerId, jobGeneration } = {}) {
+  async markRetry(id, errorMessage, backoffSeconds, options = {}) {
+    const { ownerId, jobGeneration } = options;
     const backoff = Math.min(3600, Math.max(15, Number(backoffSeconds) || 60));
     const values = [id, backoff, String(errorMessage || 'error').slice(0, 512), MAX_ATTEMPTS];
     let where = 'WHERE id = $1';

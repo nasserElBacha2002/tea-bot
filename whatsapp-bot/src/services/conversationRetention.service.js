@@ -1,16 +1,12 @@
-import { randomUUID } from 'node:crypto';
 import { config } from '../config.js';
 import { isConversationDbEnabled, withTransaction } from '../db/index.js';
 import {
-  RETENTION_SWEEP_LOCK_RESOURCE,
   releaseSessionAppLock,
   tryAcquireSessionAppLock,
   verifySessionAppLockHeld,
 } from '../db/session-app-lock.js';
 import conversationRepository from '../repositories/conversation.repository.js';
 import sessionService from './session.service.js';
-import { computeRetentionCutoff } from '../utils/conversation-retention.js';
-import { noteRetentionSignal } from '../monitoring/job-status.store.js';
 import attachmentRepository from '../repositories/conversation-message-attachment.repository.js';
 import inboundMediaService from './inbound-media.service.js';
 import { isShuttingDown } from '../process/shutdown-coordinator.js';
@@ -21,26 +17,8 @@ import {
   isStorageKeyEligibleForDelete,
   listPendingStorageDeletes,
 } from '../repositories/retention-pending-storage.repository.js';
-
-const DISTRIBUTED_LOCK_TIMEOUT_MS = 0;
-
-const ROW_LEVEL_EVENTS = new Set(['sql_deleted', 'runtime_cleaned', 'runtime_cleanup_failed', 'runtime_cleanup_skipped']);
-
-function logRetention(event, payload = {}) {
-  const quietRows = process.env.TB_QUIET_RETENTION_ROW_LOGS === '1';
-  if (!(quietRows && ROW_LEVEL_EVENTS.has(event))) {
-    console.log(JSON.stringify({
-      event,
-      job: 'conversation_retention',
-      ...payload,
-    }));
-  }
-  try {
-    noteRetentionSignal(event, payload);
-  } catch (error) {
-    console.error(`[Monitoring] retention signal failed: ${error.message}`);
-  }
-}
+import { logRetention } from './conversation-retention/log.js';
+import { runSweepAuthorized } from './conversation-retention/sweep.js';
 
 /**
  * Job diario: elimina conversaciones inactivas respecto del cutoff.
@@ -58,6 +36,9 @@ export class ConversationRetentionService {
    *   acquireLock?: typeof tryAcquireSessionAppLock,
    *   releaseLock?: typeof releaseSessionAppLock,
    *   verifyLock?: (resource: string) => Promise<boolean>,
+   *   listPendingStorageDeletes?: typeof listPendingStorageDeletes,
+   *   countPendingStorageDeletes?: typeof countPendingStorageDeletes,
+   *   ackPendingStorageDelete?: typeof ackPendingStorageDelete,
    * }} [deps]
    */
   constructor(deps = {}) {
@@ -179,180 +160,7 @@ export class ConversationRetentionService {
   }
 
   async _runSweepAuthorized({ now = new Date() } = {}) {
-    const runId = randomUUID();
-    const startedAt = Date.now();
-    const cutoff = computeRetentionCutoff(now, config.conversationRetentionDays);
-    const batchSize = config.conversationRetentionBatchSize;
-    let conversationsFound = 0;
-    let conversationsDeleted = 0;
-    let runtimeCleaned = 0;
-    let runtimeCleanupFailed = 0;
-    let runtimeCleanupSkipped = 0;
-    let mediaCleanupFailed = 0;
-    let deliveryStatusDeleted = 0;
-    let batchesProcessed = 0;
-    let lockHeld = false;
-    let interruptedByShutdown = false;
-
-    try {
-      const lock = await this.acquireLock(RETENTION_SWEEP_LOCK_RESOURCE, DISTRIBUTED_LOCK_TIMEOUT_MS);
-      if (!lock.acquired) {
-        logRetention('job_skipped_distributed_lock', {
-          runId,
-          returnCode: lock.returnCode ?? null,
-        });
-        return {
-          skipped: true,
-          skipReason: 'distributed_lock',
-          cutoff,
-          conversationsFound: 0,
-          conversationsDeleted: 0,
-          runtimeCleaned: 0,
-          runtimeCleanupFailed: 0,
-          durationMs: Date.now() - startedAt,
-        };
-      }
-      lockHeld = true;
-
-      logRetention('job_started', {
-        runId,
-        cutoff: cutoff.toISOString(),
-        retentionDays: config.conversationRetentionDays,
-        batchSize,
-      });
-
-      await this._hydratePendingMediaFromStore();
-      const pendingRetry = await this._retryPendingRuntimeCleanup();
-      runtimeCleaned += pendingRetry.cleaned;
-      runtimeCleanupFailed += pendingRetry.failed;
-      runtimeCleanupSkipped += pendingRetry.skipped;
-      const mediaRetry = await this._retryPendingMediaDeletes();
-      mediaCleanupFailed += mediaRetry.failed;
-
-      while (!isShuttingDown() && !this.stopped) {
-        const deleted = await this.runTransaction(async (transaction) =>
-          this.conversationRepo.deleteInactiveRetentionBatch(cutoff, {
-            limit: batchSize,
-            transaction,
-            attachmentRepo: this.attachmentRepo,
-          }),
-        );
-        batchesProcessed += 1;
-        const removed = deleted.rows || [];
-        deliveryStatusDeleted += Number(deleted.deliveryStatusDeleted || 0);
-        if (removed.length === 0) break;
-        for (const key of deleted.storageKeys || []) {
-          this.pendingMediaDeletes.add(key);
-        }
-
-        conversationsFound += removed.length;
-        conversationsDeleted += removed.length;
-        for (const row of removed) {
-          logRetention('sql_deleted', { runId, conversationId: row.id });
-        }
-
-        if (lockHeld && !(await this.verifyLock(RETENTION_SWEEP_LOCK_RESOURCE))) {
-          throw new Error('distributed_lock_lost');
-        }
-        const mediaFlush = await this._flushPendingMediaDeletes();
-        mediaCleanupFailed += mediaFlush.failed;
-        const cleanup = await this._cleanupRuntimeSessions(removed);
-        runtimeCleaned += cleanup.cleaned;
-        runtimeCleanupFailed += cleanup.failed;
-        runtimeCleanupSkipped += cleanup.skipped;
-      }
-
-      interruptedByShutdown = isShuttingDown() || this.stopped;
-      const durationMs = Date.now() - startedAt;
-
-      if (interruptedByShutdown) {
-        logRetention('job_stopped_shutdown', {
-          runId,
-          conversations_deleted: conversationsDeleted,
-          batches_processed: batchesProcessed,
-          runtime_cleaned: runtimeCleaned,
-          runtime_cleanup_failed: runtimeCleanupFailed,
-          pending_runtime_cleanup: this.pendingRuntimeCleanup.size,
-          pending_media_deletes: (await this._pendingMediaCount()).count,
-          duration: durationMs,
-        });
-        return {
-          skipped: false,
-          interrupted: true,
-          runId,
-          cutoff,
-          conversationsFound,
-          conversationsDeleted,
-          runtimeCleaned,
-          runtimeCleanupFailed,
-          runtimeCleanupSkipped,
-          durationMs,
-        };
-      }
-
-      const partialRuntime = runtimeCleanupFailed > 0 || this.pendingRuntimeCleanup.size > 0;
-      const pendingMediaStats = await this._pendingMediaCount();
-      const partialMedia = pendingMediaStats.count > 0
-        || mediaCleanupFailed > 0
-        || pendingMediaStats.uncertain
-        || this.mediaQueueState.hydrateFailed
-        || this.mediaQueueState.ackFailed > 0;
-      const finishEvent = partialRuntime
-        ? 'job_finished_with_runtime_cleanup_failed'
-        : partialMedia
-          ? 'job_finished_with_media_cleanup_pending'
-          : 'job_finished';
-      logRetention(finishEvent, {
-        runId,
-        cutoff: cutoff.toISOString(),
-        conversations_found: conversationsFound,
-        conversations_deleted: conversationsDeleted,
-        delivery_status_deleted: deliveryStatusDeleted,
-        batches_processed: batchesProcessed,
-        runtime_cleaned: runtimeCleaned,
-        runtime_cleanup_skipped: runtimeCleanupSkipped,
-        runtime_cleanup_failed: runtimeCleanupFailed,
-        pending_runtime_cleanup: this.pendingRuntimeCleanup.size,
-        pending_media_deletes: pendingMediaStats.count,
-        media_queue_uncertain: pendingMediaStats.uncertain,
-        duration: durationMs,
-      });
-      return {
-        skipped: false,
-        runId,
-        cutoff,
-        conversationsFound,
-        conversationsDeleted,
-        runtimeCleaned,
-        runtimeCleanupFailed,
-        runtimeCleanupSkipped,
-        mediaQueueUncertain: partialMedia,
-        durationMs,
-      };
-    } catch (error) {
-      const durationMs = Date.now() - startedAt;
-      logRetention('error', {
-        runId,
-        cutoff: cutoff.toISOString(),
-        conversations_found: conversationsFound,
-        conversations_deleted: conversationsDeleted,
-        runtime_cleaned: runtimeCleaned,
-        runtime_cleanup_failed: runtimeCleanupFailed,
-        duration: durationMs,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      throw error;
-    } finally {
-      if (lockHeld) {
-        try {
-          await this.releaseLock(RETENTION_SWEEP_LOCK_RESOURCE);
-        } catch (releaseError) {
-          console.error(
-            `[ConversationRetention] lock release failed: ${releaseError instanceof Error ? releaseError.message : String(releaseError)}`,
-          );
-        }
-      }
-    }
+    return runSweepAuthorized(this, { now });
   }
 
   async _pendingMediaCount() {

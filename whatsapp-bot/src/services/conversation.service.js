@@ -63,7 +63,7 @@ class ConversationService {
   }
 
   /**
-   * @param {import('../adapters/twilio/twilio-inbound.adapter.js').toCanonicalTwilioInboundEvent extends Function ? never : any} event
+   * @param {{ flowId?: string, userId?: string, phone?: string, text?: string, messageId?: string, media?: object[], rawPayload?: object }} event
    */
   async findOrCreateTwilioConversation(event) {
     const { externalUserId, phoneNumber } = buildTwilioConversationFields(event);

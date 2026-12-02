@@ -1,3 +1,4 @@
+/** @typedef {import('../types/persistence-options.js').TransactionOptions} TransactionOptions */
 import { query } from '../db/index.js';
 
 function mapRow(row) {
@@ -9,7 +10,8 @@ function mapRow(row) {
 }
 
 class ConversationOperationRequestRepository {
-  async find(conversationId, operation, clientRequestId, { transaction } = {}) {
+  async find(conversationId, operation, clientRequestId, options = {}) {
+    const { transaction } = options;
     const { rows } = await query(
       `SELECT TOP (1) actor_agent_id, request_hash
        FROM dbo.conversation_operation_requests
@@ -20,7 +22,9 @@ class ConversationOperationRequestRepository {
     return mapRow(rows[0]);
   }
 
-  async insert(entry, { transaction } = {}) {
+  async insert(entry, options = {}) {
+
+    const { transaction } = options;
     await query(
       `INSERT INTO dbo.conversation_operation_requests (
         conversation_id, operation, client_request_id, actor_agent_id, request_hash

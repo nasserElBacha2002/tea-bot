@@ -15,6 +15,9 @@ class SimulatorService {
     return s?.flowVersion ?? null;
   }
 
+  /**
+   * @param {{ sessionId: string, flowId?: string, flowSnapshot?: object, useDraftSnapshot?: boolean }} params
+   */
   async startSimulation({ sessionId, flowId, flowSnapshot, useDraftSnapshot = false }) {
     const userId = this.getSimulationId(sessionId);
 

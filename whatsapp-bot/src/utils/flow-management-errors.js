@@ -1,3 +1,5 @@
+import { createHttpAppError } from './http-app-error.js';
+
 export const FLOW_ERROR_MESSAGES = {
   FLOW_NOT_FOUND: 'Flujo no encontrado.',
   FLOW_VERSION_NOT_FOUND: 'Versión de flujo no encontrada.',
@@ -22,11 +24,6 @@ export const FLOW_ERROR_MESSAGES = {
 };
 
 export function flowAppError(code, message, httpStatus = 400, details = undefined) {
-  const err = new Error(message || FLOW_ERROR_MESSAGES[code] || code);
-  err.code = code;
-  err.httpStatus = httpStatus;
-  err.apiError = code;
-  err.apiMessage = err.message;
-  if (details !== undefined) err.details = details;
-  return err;
+  const resolvedMessage = message || FLOW_ERROR_MESSAGES[code] || code;
+  return createHttpAppError(code, resolvedMessage, httpStatus, details);
 }

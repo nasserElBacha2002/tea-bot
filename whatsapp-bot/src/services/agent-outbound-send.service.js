@@ -1,4 +1,3 @@
-import { createHash, randomUUID } from 'node:crypto';
 import conversationRepository from '../repositories/conversation.repository.js';
 import conversationMessageRepository from '../repositories/conversation-message.repository.js';
 import attachmentRepository from '../repositories/conversation-message-attachment.repository.js';
@@ -9,226 +8,46 @@ import { agentsMatch } from '../utils/agent-identity.js';
 import { mapConversationPublic, mapMessagePublic } from '../utils/conversation-inbox.mapper.js';
 import { notifyConversationMessageCreated } from '../realtime/conversation-live.notify.js';
 import twilioMessageDeliveryService from './twilio-message-delivery.service.js';
+import { buildTwilioMediaUrlForStoredObject } from './outbound-agent-media.service.js';
+import { OUTBOUND_DELIVERY_STATES } from './agent-outbound-send/constants.js';
 import {
-  buildTwilioMediaUrlForStoredObject,
-  discardStoredOutboundAttachment,
-  parseAgentOutboundAttachment,
-  storePreparedOutboundAttachment,
-} from './outbound-agent-media.service.js';
+  AGENT_SEND_OPERATION,
+  appError,
+  expireStaleOutboundDispatchLeases,
+  findAgentSendOperation,
+  hashAgentSendPayload,
+  insertAgentSendOperation,
+  isUniqueViolation,
+  loadMessageForClientRequest,
+  mapPublicResult,
+  maxOutboundBatchSize,
+  normalizeClientRequestId,
+  outboundDeliveryMeta,
+  tryAcquireOutboundDispatchLease,
+  twilioOutcomeFromError,
+} from './agent-outbound-send/helpers.js';
+import { deliverReservedMessage } from './agent-outbound-send/delivery.js';
+import { sendSingleItem as runSendSingleItem } from './agent-outbound-send/send-single.js';
+import {
+  findReservedOutbound,
+  guardUncertainOrConflict,
+  loadSuccessfulReplay,
+  persistReservedOutbound,
+  reserveOperation,
+} from './agent-outbound-send/reservation.js';
 
-const AGENT_SEND_OPERATION = 'agent_send_message';
-export const OUTBOUND_DELIVERY_STATES = {
-  PENDING: 'pending',
-  CONFIRMED: 'confirmed',
-  FAILED: 'failed',
-  UNCERTAIN: 'uncertain',
-};
-
-const DEFAULT_MAX_BATCH = 5;
-const DEFAULT_DISPATCH_LEASE_MS = 2 * 60 * 1000;
-
-function dispatchLeaseMs() {
-  const parsed = Number(process.env.OUTBOUND_DISPATCH_LEASE_MS);
-  if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_DISPATCH_LEASE_MS;
-  return Math.min(Math.floor(parsed), 10 * 60 * 1000);
-}
-
-function appError(code, message, httpStatus = 400, details) {
-  const err = new Error(message);
-  err.code = code;
-  err.httpStatus = httpStatus;
-  err.apiError = code;
-  err.apiMessage = message;
-  if (details) err.details = details;
-  return err;
-}
-
-function isUniqueViolation(error) {
-  return error?.number === 2627 || error?.number === 2601;
-}
-
-function normalizeClientRequestId(raw) {
-  const value = String(raw || '').trim();
-  if (!value || value.length > 80) return null;
-  return value;
-}
-
-export function maxOutboundBatchSize() {
-  const parsed = Number(process.env.INBOX_OUTBOUND_MAX_ATTACHMENTS);
-  if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_MAX_BATCH;
-  return Math.min(Math.floor(parsed), DEFAULT_MAX_BATCH);
-}
-
-export function hashAgentSendPayload({ body = '', attachmentSha256 = '' } = {}) {
-  const seed = `${String(body || '').trim()}\n${String(attachmentSha256 || '')}`;
-  return createHash('sha256').update(seed).digest('hex');
-}
-
-async function findAgentSendOperation(conversationId, clientRequestId, { transaction } = {}) {
-  return conversationOperationRequestRepository.find(
-    conversationId,
-    AGENT_SEND_OPERATION,
-    clientRequestId,
-    { transaction },
-  );
-}
-
-async function insertAgentSendOperation(entry, { transaction } = {}) {
-  await conversationOperationRequestRepository.insert(
-    {
-      conversationId: entry.conversationId,
-      operation: AGENT_SEND_OPERATION,
-      clientRequestId: entry.clientRequestId,
-      actorAgentId: entry.actorAgentId,
-      requestHash: entry.requestHash,
-    },
-    { transaction },
-  );
-}
-
-function outboundDeliveryMeta(base, patch) {
-  return {
-    ...(base || {}),
-    outboundDelivery: {
-      ...(base?.outboundDelivery || {}),
-      ...patch,
-    },
-  };
-}
-
-async function expireStaleOutboundDispatchLeases(messageId) {
-  await conversationMessageRepository.expireStaleOutboundDispatchLeases(messageId);
-}
-
-/**
- * Arrienda exclusivamente el despacho Twilio de un mensaje pending/failed (sin transacción abierta).
- */
-async function tryAcquireOutboundDispatchLease(messageId, workerId) {
-  await expireStaleOutboundDispatchLeases(messageId);
-  const leaseUntil = new Date(Date.now() + dispatchLeaseMs()).toISOString();
-  return conversationMessageRepository.tryAcquireOutboundDispatchLease(
-    messageId,
-    workerId,
-    leaseUntil,
-  );
-}
-
-async function loadMessageForClientRequest(conversationId, clientRequestId, { transaction } = {}) {
-  return conversationMessageRepository.findByClientRequestId(
-    conversationId,
-    clientRequestId,
-    { transaction },
-  );
-}
-
-function mapPublicResult(conversation, message, attachments = []) {
-  return {
-    ok: true,
-    message: mapMessagePublic(message, { attachments }),
-    conversation: mapConversationPublic(conversation),
-    idempotent: false,
-  };
-}
-
-export function twilioOutcomeFromError(error) {
-  if (error?.code === 'TWILIO_SEND_FAILED') {
-    return { state: OUTBOUND_DELIVERY_STATES.FAILED, retryable: true };
-  }
-  if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT' || error?.code === 'ENOTFOUND') {
-    return { state: OUTBOUND_DELIVERY_STATES.UNCERTAIN, retryable: false };
-  }
-  return { state: OUTBOUND_DELIVERY_STATES.FAILED, retryable: Boolean(error?.code === 'TWILIO_SEND_FAILED') };
-}
+export { OUTBOUND_DELIVERY_STATES } from './agent-outbound-send/constants.js';
+export {
+  maxOutboundBatchSize,
+  hashAgentSendPayload,
+  twilioOutcomeFromError,
+  expireStaleOutboundDispatchLeases,
+  tryAcquireOutboundDispatchLease,
+} from './agent-outbound-send/helpers.js';
 
 class AgentOutboundSendService {
-  async sendSingleItem(ctx, {
-    body = '',
-    attachment = null,
-    clientRequestId = null,
-    includeBody = true,
-    batchClientRequestId = null,
-  } = {}) {
-    const trimmedBody = includeBody ? String(body || '').trim() : '';
-    const preparedAttachment = attachment ? parseAgentOutboundAttachment(attachment) : null;
-    if (!trimmedBody && !preparedAttachment) {
-      throw appError('EMPTY_BODY', 'El mensaje no puede estar vacío', 400);
-    }
-    const normalizedRequestId = normalizeClientRequestId(clientRequestId);
-    if (!normalizedRequestId) {
-      throw appError('CLIENT_REQUEST_ID_REQUIRED', 'clientRequestId es obligatorio para envíos con adjunto', 400);
-    }
-    const requestHash = hashAgentSendPayload({
-      body: trimmedBody,
-      attachmentSha256: preparedAttachment?.sha256 || '',
-    });
-
-    const replay = await this._loadSuccessfulReplay(ctx, normalizedRequestId, requestHash);
-    if (replay) {
-      return {
-        ok: true,
-        message: replay.message,
-        conversation: replay.conversation,
-        idempotent: true,
-        error: null,
-        deliveryState: OUTBOUND_DELIVERY_STATES.CONFIRMED,
-      };
-    }
-
-    await this._guardUncertainOrConflict(ctx, normalizedRequestId, requestHash);
-
-    let stagedStorage = null;
-    const preReserved = await this._findReservedOutbound(ctx, normalizedRequestId, requestHash);
-
-    let persisted;
-    if (preReserved) {
-      persisted = preReserved;
-    } else {
-      if (preparedAttachment) {
-        stagedStorage = await storePreparedOutboundAttachment(preparedAttachment);
-      }
-      try {
-        persisted = await this._persistReservedOutbound(ctx, {
-          clientRequestId: normalizedRequestId,
-          batchClientRequestId,
-          requestHash,
-          trimmedBody,
-          includeBody,
-          preparedAttachment,
-          stagedStorage,
-          provider: ctx.conversation.provider,
-        });
-      } catch (error) {
-        if (stagedStorage) {
-          await discardStoredOutboundAttachment(stagedStorage.root, stagedStorage.storageKey);
-        }
-        throw error;
-      }
-      if (stagedStorage && !persisted.created) {
-        await discardStoredOutboundAttachment(stagedStorage.root, stagedStorage.storageKey);
-        stagedStorage = null;
-      }
-    }
-
-    const twilioBody = persisted.message?.metadataJson?.outboundDelivery?.includeBody
-      ? String(persisted.message.body || '').trim()
-      : trimmedBody;
-
-    const deliver = await this._deliverReservedMessage(ctx, persisted, {
-      trimmedBody: twilioBody,
-    });
-
-    if (deliver.notify) {
-      notifyConversationMessageCreated(deliver.conversation, deliver.mappedMessage);
-    }
-
-    return {
-      ok: deliver.ok,
-      message: deliver.mappedMessage,
-      conversation: mapConversationPublic(deliver.conversation),
-      idempotent: deliver.idempotent,
-      error: deliver.error || null,
-      deliveryState: deliver.deliveryState,
-    };
+  async sendSingleItem(ctx, input = {}) {
+    return runSendSingleItem(this, ctx, input);
   }
 
   async sendBatch(ctx, { body = '', attachments = [], batchClientRequestId = null } = {}) {
@@ -297,7 +116,12 @@ class AgentOutboundSendService {
     };
   }
 
-  async sendTextOnly(ctx, { body, clientRequestId = null } = {}) {
+  /**
+   * @param {object} ctx
+   * @param {{ body?: string, clientRequestId?: string | null }} [input]
+   */
+  async sendTextOnly(ctx, input = {}) {
+    const { body, clientRequestId = null } = input;
     const trimmed = String(body || '').trim();
     if (!trimmed) throw appError('EMPTY_BODY', 'El mensaje no puede estar vacío', 400);
     const normalizedRequestId = normalizeClientRequestId(clientRequestId);
@@ -355,386 +179,36 @@ class AgentOutboundSendService {
   }
 
   async _guardUncertainOrConflict(ctx, clientRequestId, requestHash) {
-    const existing = await findAgentSendOperation(ctx.conversation.id, clientRequestId);
-    if (!existing) return;
-    if (!agentsMatch(existing.actorAgentId, ctx.actorAgentId)) {
-      throw appError('FORBIDDEN', 'No tenés permiso para reutilizar esta solicitud.', 403);
-    }
-    if (existing.requestHash !== requestHash) {
-      throw appError(
-        'IDEMPOTENCY_CONFLICT',
-        'Ese identificador de solicitud ya fue usado con otros datos.',
-        409,
-      );
-    }
-    const message = await loadMessageForClientRequest(ctx.conversation.id, clientRequestId);
-    if (!message) return;
-    const state = message.metadataJson?.outboundDelivery?.state;
-    if (state === OUTBOUND_DELIVERY_STATES.UNCERTAIN) {
-      throw appError(
-        'OUTBOUND_UNCERTAIN',
-        'El envío quedó en estado incierto. No se reintenta automáticamente.',
-        409,
-        { messageId: message.id },
-      );
-    }
+    return guardUncertainOrConflict(ctx, clientRequestId, requestHash);
   }
 
   async _loadSuccessfulReplay(ctx, clientRequestId, requestHash) {
-    const existing = await findAgentSendOperation(ctx.conversation.id, clientRequestId);
-    if (!existing) return null;
-    if (!agentsMatch(existing.actorAgentId, ctx.actorAgentId)) {
-      throw appError('FORBIDDEN', 'No tenés permiso para reutilizar esta solicitud.', 403);
-    }
-    if (existing.requestHash !== requestHash) {
-      throw appError(
-        'IDEMPOTENCY_CONFLICT',
-        'Ese identificador de solicitud ya fue usado con otros datos.',
-        409,
-      );
-    }
-    const message = await loadMessageForClientRequest(ctx.conversation.id, clientRequestId);
-    if (!message) return null;
-    const state = message.metadataJson?.outboundDelivery?.state;
-    if (state === OUTBOUND_DELIVERY_STATES.CONFIRMED || message.providerMessageId) {
-      const attachments = await attachmentRepository.findByMessageId(message.id);
-      return mapPublicResult(ctx.conversation, message, attachments);
-    }
-    return null;
+    return loadSuccessfulReplay(ctx, clientRequestId, requestHash);
   }
 
   async _findReservedOutbound(ctx, clientRequestId, requestHash) {
-    const existing = await findAgentSendOperation(ctx.conversation.id, clientRequestId);
-    if (!existing) return null;
-    if (!agentsMatch(existing.actorAgentId, ctx.actorAgentId)) {
-      throw appError('FORBIDDEN', 'No tenés permiso para reutilizar esta solicitud.', 403);
-    }
-    if (existing.requestHash !== requestHash) {
-      throw appError(
-        'IDEMPOTENCY_CONFLICT',
-        'Ese identificador de solicitud ya fue usado con otros datos.',
-        409,
-      );
-    }
-    const message = await loadMessageForClientRequest(ctx.conversation.id, clientRequestId);
-    if (!message) return null;
-    const state = message.metadataJson?.outboundDelivery?.state;
-    if (state === OUTBOUND_DELIVERY_STATES.CONFIRMED || message.providerMessageId) {
-      return null;
-    }
-    if (state === OUTBOUND_DELIVERY_STATES.UNCERTAIN) {
-      throw appError(
-        'OUTBOUND_UNCERTAIN',
-        'El envío quedó en estado incierto. No se reintenta automáticamente.',
-        409,
-        { messageId: message.id },
-      );
-    }
-    const attachments = await attachmentRepository.findByMessageId(message.id);
-    return {
-      message,
-      attachmentRow: attachments[0] || null,
-      conversation: ctx.conversation,
-      created: false,
-    };
+    return findReservedOutbound(ctx, clientRequestId, requestHash);
   }
 
   async _persistReservedOutbound(ctx, input) {
-    return withTransaction(async (transaction) => {
-      const reserved = await this._reserveOperation(ctx, input, { transaction });
-      if (reserved.replayMessage) return reserved.replayMessage;
-
-      const message = await conversationMessageRepository.createMessage({
-        conversationId: ctx.conversation.id,
-        direction: 'outbound',
-        senderType: 'agent',
-        body: input.trimmedBody,
-        provider: input.provider,
-        providerMessageId: null,
-        metadataJson: {
-          generatedBy: 'agent_inbox',
-          agentId: ctx.actorAgentId,
-          clientRequestId: input.clientRequestId,
-          batchClientRequestId: input.batchClientRequestId || undefined,
-          hasAttachment: Boolean(input.preparedAttachment),
-          outboundDelivery: {
-            state: OUTBOUND_DELIVERY_STATES.PENDING,
-            requestHash: input.requestHash,
-            includeBody: Boolean(input.includeBody && input.trimmedBody),
-          },
-        },
-      }, { transaction });
-
-      let attachmentRow = null;
-      if (input.preparedAttachment && input.stagedStorage) {
-        attachmentRow = await attachmentRepository.insertStored({
-          messageId: message.id,
-          conversationId: ctx.conversation.id,
-          mimeType: input.preparedAttachment.mimeType,
-          byteSize: input.preparedAttachment.byteSize,
-          originalName: input.preparedAttachment.originalName,
-          storageKey: input.stagedStorage.storageKey,
-          sha256: input.preparedAttachment.sha256,
-        }, { transaction });
-      }
-
-      const conversation = await ctx.touchConversationInTransaction(
-        ctx.conversation.id,
-        ctx,
-        { transaction },
-      );
-
-      return {
-        message,
-        attachmentRow,
-        conversation,
-        created: true,
-      };
-    });
+    return persistReservedOutbound(ctx, input);
   }
 
-  async _reserveOperation(ctx, input, { transaction } = {}) {
-    const existing = await findAgentSendOperation(
-      ctx.conversation.id,
-      input.clientRequestId,
-      { transaction },
-    );
-    if (existing) {
-      if (!agentsMatch(existing.actorAgentId, ctx.actorAgentId)) {
-        throw appError('FORBIDDEN', 'No tenés permiso para reutilizar esta solicitud.', 403);
-      }
-      if (existing.requestHash !== input.requestHash) {
-        throw appError(
-          'IDEMPOTENCY_CONFLICT',
-          'Ese identificador de solicitud ya fue usado con otros datos.',
-          409,
-        );
-      }
-      const message = await loadMessageForClientRequest(
-        ctx.conversation.id,
-        input.clientRequestId,
-        { transaction },
-      );
-      if (!message) {
-        throw appError('OUTBOUND_INCONSISTENT', 'Reserva sin mensaje persistido', 500);
-      }
-      const attachments = await attachmentRepository.findByMessageId(message.id, { transaction });
-      return {
-        replayMessage: {
-          message,
-          attachmentRow: attachments[0] || null,
-          conversation: ctx.conversation,
-          created: false,
-        },
-      };
-    }
-
-    try {
-      await insertAgentSendOperation({
-        conversationId: ctx.conversation.id,
-        clientRequestId: input.clientRequestId,
-        actorAgentId: ctx.actorAgentId,
-        requestHash: input.requestHash,
-      }, { transaction });
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
-      const raced = await findAgentSendOperation(
-        ctx.conversation.id,
-        input.clientRequestId,
-        { transaction },
-      );
-      if (!raced) {
-        throw appError(
-          'OUTBOUND_IN_PROGRESS',
-          'Otro envío con el mismo identificador está en curso.',
-          409,
-        );
-      }
-      if (!agentsMatch(raced.actorAgentId, ctx.actorAgentId)) {
-        throw appError('FORBIDDEN', 'No tenés permiso para reutilizar esta solicitud.', 403);
-      }
-      if (raced.requestHash !== input.requestHash) {
-        throw appError(
-          'IDEMPOTENCY_CONFLICT',
-          'Ese identificador de solicitud ya fue usado con otros datos.',
-          409,
-        );
-      }
-      const message = await loadMessageForClientRequest(
-        ctx.conversation.id,
-        input.clientRequestId,
-        { transaction },
-      );
-      if (!message) {
-        throw appError('OUTBOUND_IN_PROGRESS', 'Otro envío con el mismo identificador está en curso.', 409);
-      }
-      const attachments = await attachmentRepository.findByMessageId(message.id, { transaction });
-      return {
-        replayMessage: {
-          message,
-          attachmentRow: attachments[0] || null,
-          conversation: ctx.conversation,
-          created: false,
-        },
-      };
-    }
-
-    return { replayMessage: null };
+  async _reserveOperation(ctx, input, options = {}) {
+    return reserveOperation(ctx, input, options);
   }
 
   async _deliverReservedMessage(ctx, persisted, { trimmedBody }) {
-    const attachmentRows = persisted.attachmentRow ? [persisted.attachmentRow] : [];
-    let liveMessage = await conversationMessageRepository.findById(persisted.message.id);
-    const deliveryState = liveMessage?.metadataJson?.outboundDelivery?.state;
-    if (liveMessage?.providerMessageId || deliveryState === OUTBOUND_DELIVERY_STATES.CONFIRMED) {
-      if (liveMessage?.providerMessageId) {
-        await twilioMessageDeliveryService.syncDeliveryAfterOutboundLink(liveMessage);
-      }
-      return {
-        ok: true,
-        idempotent: true,
-        deliveryState: OUTBOUND_DELIVERY_STATES.CONFIRMED,
-        mappedMessage: mapMessagePublic(liveMessage, { attachments: attachmentRows }),
-        conversation: persisted.conversation,
-        notify: false,
-      };
-    }
-    if (deliveryState === OUTBOUND_DELIVERY_STATES.UNCERTAIN) {
-      throw appError(
-        'OUTBOUND_UNCERTAIN',
-        'El envío quedó en estado incierto. No se reintenta automáticamente.',
-        409,
-        { messageId: liveMessage.id },
-      );
-    }
-
-    const mappedPending = mapMessagePublic(liveMessage, { attachments: attachmentRows });
-
-    const isSeed = await this._isSeedConversation(ctx.conversation.id);
-    if (!this._shouldCallTwilio(ctx.conversation, isSeed)) {
-      const confirmed = await this._finalizeDelivery(persisted.message.id, {
-        providerMessageId: null,
-        state: OUTBOUND_DELIVERY_STATES.CONFIRMED,
-      });
-      return {
-        ok: true,
-        idempotent: !persisted.created,
-        deliveryState: OUTBOUND_DELIVERY_STATES.CONFIRMED,
-        mappedMessage: mapMessagePublic(confirmed, { attachments: attachmentRows }),
-        conversation: persisted.conversation,
-        notify: persisted.created,
-      };
-    }
-
-    const workerId = randomUUID();
-    const acquired = await this._acquireDispatchLease(persisted.message.id, workerId);
-    if (!acquired) {
-      const refreshed = await conversationMessageRepository.findById(persisted.message.id);
-      const refreshState = refreshed?.metadataJson?.outboundDelivery?.state;
-      if (refreshState === OUTBOUND_DELIVERY_STATES.UNCERTAIN) {
-        throw appError(
-          'OUTBOUND_UNCERTAIN',
-          'El envío quedó en estado incierto. No se reintenta automáticamente.',
-          409,
-          { messageId: persisted.message.id },
-        );
-      }
-      if (refreshed?.providerMessageId || refreshState === OUTBOUND_DELIVERY_STATES.CONFIRMED) {
-        if (refreshed?.providerMessageId) {
-          await twilioMessageDeliveryService.syncDeliveryAfterOutboundLink(refreshed);
-        }
-        const attachments = attachmentRows.length
-          ? attachmentRows
-          : await attachmentRepository.findByMessageId(persisted.message.id);
-        return {
-          ok: true,
-          idempotent: true,
-          deliveryState: OUTBOUND_DELIVERY_STATES.CONFIRMED,
-          mappedMessage: mapMessagePublic(refreshed, { attachments }),
-          conversation: persisted.conversation,
-          notify: false,
-        };
-      }
-      throw appError(
-        'OUTBOUND_IN_PROGRESS',
-        'Otro envío con el mismo identificador está en curso.',
-        409,
-        { messageId: persisted.message.id },
-      );
-    }
-
-    let mediaUrl = null;
-    const attachmentRow = persisted.attachmentRow;
-    if (attachmentRow?.storageKey && attachmentRow?.mimeType) {
-      mediaUrl = buildTwilioMediaUrlForStoredObject(
-        attachmentRow.storageKey,
-        attachmentRow.mimeType,
-        attachmentRow.originalName,
-      );
-    }
-
-    let providerMessageId = null;
-    let nextDeliveryState = OUTBOUND_DELIVERY_STATES.CONFIRMED;
-    let error = null;
-    try {
-      providerMessageId = await this._callTwilio(ctx.conversation.phoneNumber, {
-        body: trimmedBody,
-        mediaUrl,
-      });
-    } catch (twilioError) {
-      const outcome = twilioOutcomeFromError(twilioError);
-      nextDeliveryState = outcome.state;
-      error = {
-        code: twilioError.code || twilioError.apiError || 'TWILIO_SEND_FAILED',
-        message: twilioError.apiMessage || twilioError.message,
-        retryable: outcome.retryable,
-      };
-      await this._finalizeDelivery(persisted.message.id, {
-        providerMessageId: null,
-        state: nextDeliveryState,
-        error: error.message,
-      });
-      return {
-        ok: false,
-        idempotent: !persisted.created,
-        deliveryState: nextDeliveryState,
-        mappedMessage: mappedPending,
-        conversation: persisted.conversation,
-        notify: false,
-        error,
-      };
-    }
-
-    try {
-      const confirmed = await this._finalizeDelivery(persisted.message.id, {
-        providerMessageId,
-        state: nextDeliveryState,
-      });
-      return {
-        ok: true,
-        idempotent: !persisted.created,
-        deliveryState: nextDeliveryState,
-        mappedMessage: mapMessagePublic(confirmed, { attachments: attachmentRows }),
-        conversation: persisted.conversation,
-        notify: true,
-      };
-    } catch (finalizeError) {
-      try {
-        await this._finalizeDelivery(persisted.message.id, {
-          providerMessageId,
-          state: OUTBOUND_DELIVERY_STATES.UNCERTAIN,
-          error: finalizeError.message || 'finalize_failed',
-        });
-      } catch (markError) {
-        console.warn(`[outbound] failed to mark uncertain: ${markError?.message || markError}`);
-      }
-      throw appError(
-        'OUTBOUND_UNCERTAIN',
-        'El envío quedó en estado incierto. No se reintenta automáticamente.',
-        409,
-        { messageId: persisted.message.id, providerMessageId },
-      );
-    }
+    return deliverReservedMessage({
+      ctx,
+      persisted,
+      trimmedBody,
+      isSeedConversation: (id) => this._isSeedConversation(id),
+      shouldCallTwilio: (conversation, isSeed) => this._shouldCallTwilio(conversation, isSeed),
+      callTwilio: (phone, payload) => this._callTwilio(phone, payload),
+      finalizeDelivery: (messageId, patch) => this._finalizeDelivery(messageId, patch),
+      acquireDispatchLease: (messageId, workerId) => this._acquireDispatchLease(messageId, workerId),
+    });
   }
 
   async _finalizeDelivery(messageId, { providerMessageId, state, error = null }) {
@@ -815,4 +289,3 @@ class AgentOutboundSendService {
 
 const agentOutboundSendService = new AgentOutboundSendService();
 export default agentOutboundSendService;
-export { expireStaleOutboundDispatchLeases, tryAcquireOutboundDispatchLease };

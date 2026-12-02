@@ -71,8 +71,7 @@ export class HumanHandoffService {
   }
 
   /**
-   * @param {object} conversation
-   * @param {HandoffContext} context
+   * @param {object} params
    */
   async pauseSessionForHandoff({
     dbSession,

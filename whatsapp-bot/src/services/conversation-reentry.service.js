@@ -110,6 +110,7 @@ export class ConversationReentryService {
    * @param {{
    *   conversationRepo?: typeof conversationRepository,
    *   sessionRepo?: typeof conversationSessionRepository,
+   *   messageRepo?: typeof conversationMessageRepository,
    *   handoffService?: typeof humanHandoffService,
    *   runtimeSession?: typeof sessionService,
    *   flowLoader?: { getFlow: (flowId: string) => Promise<object> },
@@ -212,7 +213,7 @@ export class ConversationReentryService {
 
   /**
    * @param {object} conversation
-   * @param {string} text
+   * @param {{ inactivityReferenceAt?: Date | string | null, now?: Date }} [options]
    */
   inactivityEligible(conversation, options = {}) {
     if (this.policy() !== 'prompt') return false;

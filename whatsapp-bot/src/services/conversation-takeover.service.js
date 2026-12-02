@@ -28,77 +28,24 @@ import {
   logAuxiliaryAttentionEvent,
   outcomeFromError,
 } from './conversation-attention-transition-log.js';
+import { createHttpAppError } from '../utils/http-app-error.js';
+import { TAKEOVER_BLOCK_SHARED_INBOX } from './conversation-takeover/constants.js';
+import {
+  attentionCommitFields,
+  attentionSnapshot,
+  reentryStatusOf,
+} from './conversation-takeover/snapshot.js';
+import { executeTakeoverTransaction } from './conversation-takeover/execute-takeover.js';
+import { executeReassignTransaction } from './conversation-takeover/execute-reassign.js';
 
 export { isManualTakeoverEnabled } from '../utils/manual-takeover-flag.js';
-export const MANUAL_TAKEOVER_EVENT = 'manual_takeover';
-export const MANUAL_REASSIGN_EVENT = 'manual_reassign';
-export const TAKEOVER_BLOCK_SHARED_INBOX = 'shared_inbox';
+export {
+  MANUAL_TAKEOVER_EVENT,
+  MANUAL_REASSIGN_EVENT,
+  TAKEOVER_BLOCK_SHARED_INBOX,
+} from './conversation-takeover/constants.js';
 
-function appError(code, message, httpStatus = 400, details) {
-  const err = new Error(message);
-  err.code = code;
-  err.httpStatus = httpStatus;
-  err.apiError = code;
-  err.apiMessage = message;
-  if (details) err.details = details;
-  return err;
-}
-
-function assertExpectedStatusVersion(locked, expectedVersion) {
-  if (expectedVersion == null || expectedVersion === '') return;
-  const expected = Number(expectedVersion);
-  const current = locked.statusVersion;
-  if (current == null || !Number.isInteger(expected) || expected !== current) {
-    throw appError(
-      'STATUS_VERSION_CONFLICT',
-      'La conversación cambió. Actualizá el inbox e intentá de nuevo.',
-      409,
-      { statusVersion: current ?? null },
-    );
-  }
-}
-
-function assertReassignableLocked(locked) {
-  if (!locked) throw appError('NOT_FOUND', 'Conversación no encontrada', 404);
-  if (locked.status === 'closed') {
-    throw appError('CONVERSATION_CLOSED', 'No se puede reasignar una conversación cerrada', 409);
-  }
-  if (locked.status !== 'assigned' && locked.status !== 'paused') {
-    throw appError(
-      'CONVERSATION_NOT_ASSIGNED',
-      'Solo se reasigna una conversación que ya tiene un agente. Para tomarla usá la toma manual.',
-      409,
-    );
-  }
-  if (!locked.assignedAgentId) {
-    throw appError(
-      'CONVERSATION_NOT_ASSIGNED',
-      'La conversación no tiene un agente asignado.',
-      409,
-    );
-  }
-}
-
-function attentionCommitFields(txResult, committed, actor, confirmed) {
-  const previousStatus = confirmed
-    ? (txResult.previous?.status ?? null)
-    : (txResult.previous?.status ?? committed?.status ?? null);
-  const newStatus = confirmed
-    ? (committed?.status ?? 'assigned')
-    : (committed?.status ?? null);
-  return {
-    handoffId: txResult.handoff?.id ?? null,
-    previousStatus,
-    newStatus,
-    actorAgentId: actor?.agentId || null,
-    statusVersion: committed?.statusVersion ?? null,
-  };
-}
-
-function reentryStatusOf(conversation) {
-  const status = conversation?.reentryJson?.status;
-  return status == null || status === '' ? null : String(status);
-}
+const appError = createHttpAppError;
 
 function exclusiveOwner(conversation) {
   return Boolean(conversation?.assignedAgentId)
@@ -124,11 +71,6 @@ export function describeReturnAccess(conversation, actor, { enabled = isManualTa
     return { canReturnToBot: true, canForceReturn: false };
   }
   return { canReturnToBot: false, canForceReturn: false };
-}
-
-function clearPendingReentry(conversation) {
-  const status = reentryStatusOf(conversation);
-  return status === 'pending' || status === 'awaiting_choice';
 }
 
 /**
@@ -184,16 +126,6 @@ export function describeTakeoverAccess(conversation, actor, { enabled = isManual
 export function actorFromAdminUser(adminUser) {
   if (!adminUser?.username) return null;
   return resolveEnabledPanelAgent(adminUser.username);
-}
-
-function attentionSnapshot(conversation) {
-  return {
-    status: conversation?.status ?? null,
-    assignedAgentId: conversation?.assignedAgentId ?? null,
-    statusVersion: conversation?.statusVersion ?? null,
-    currentNodeKey: conversation?.currentNodeKey ?? null,
-    reentryStatus: reentryStatusOf(conversation),
-  };
 }
 
 /**
@@ -271,135 +203,17 @@ export class ConversationTakeoverService {
       : null;
     let committed = null;
 
-    const txResult = await this.runTransaction(async (transaction) => {
-      const locked = await this.conversationRepo.findByIdForUpdate(conversationId, { transaction });
-      if (!locked) throw appError('NOT_FOUND', 'Conversación no encontrada', 404);
-
-      if (clientRequestId) {
-        const replay = await this._replayRequest({
-          transaction,
-          conversationId,
-          operation: 'takeover',
-          clientRequestId,
-          actor,
-          requestHash,
-          locked,
-          stillOwns: (row) => Boolean(row.assignedAgentId)
-            && (row.status === 'assigned' || row.status === 'paused')
-            && agentsMatch(row.assignedAgentId, actor.agentId),
-        });
-        if (replay) return replay;
-      }
-
-      if (locked.status === 'closed') {
-        throw appError('CONVERSATION_CLOSED', 'No se puede tomar una conversación cerrada', 409);
-      }
-
-      assertExpectedStatusVersion(locked, input.expectedVersion);
-
-      const owned = Boolean(locked.assignedAgentId)
-        && (locked.status === 'assigned' || locked.status === 'paused');
-      if (owned && agentsMatch(locked.assignedAgentId, actor.agentId)) {
-        if (clientRequestId) {
-          await this._saveRequest({
-            conversationId,
-            operation: 'takeover',
-            clientRequestId,
-            actorAgentId: actor.agentId,
-            requestHash,
-          }, transaction);
-        }
-        const handoff = await this._latestActiveHandoff(conversationId, transaction);
-        return {
-          kind: 'idempotent',
-          conversation: locked,
-          handoff,
-          previous: attentionSnapshot(locked),
-        };
-      }
-      if (owned) {
-        throw appError(
-          'CONVERSATION_OWNED',
-          'La conversación ya está asignada a otro agente.',
-          409,
-          { assignedAgentId: locked.assignedAgentId },
-        );
-      }
-
-      if (!['bot', 'waiting_human', 'paused', 'assigned'].includes(locked.status)) {
-        throw appError('INVALID_STATE', 'Estado de conversación no compatible con la toma', 409);
-      }
-
-      const previous = attentionSnapshot(locked);
-      const now = new Date();
-      const handoff = await this._assignActiveHandoff(locked, actor, now, transaction);
-      await this.sessionRepo.pauseAllOpenForConversation(conversationId, { transaction });
-
-      const patch = {
-        status: 'assigned',
-        assignedAgentId: actor.agentId,
-        incrementStatusVersion: true,
-      };
-      if (clearPendingReentry(locked)) patch.reentryJson = null;
-
-      const updated = await this.conversationRepo.updateConversation(
+    const txResult = await this.runTransaction(async (transaction) =>
+      executeTakeoverTransaction(this, {
+        transaction,
         conversationId,
-        patch,
-        { transaction },
-      );
-      const stored = updated || { ...locked, ...patch, reentryJson: patch.reentryJson ?? locked.reentryJson };
-
-      await this.messageRepo.createMessage({
-        conversationId,
-        direction: 'outbound',
-        senderType: 'system',
-        body: `${actor.username || 'Un agente'} tomó la conversación. El bot quedó pausado.`,
-        provider: locked.provider || 'internal',
-        metadataJson: {
-          event: MANUAL_TAKEOVER_EVENT,
-          generatedBy: 'agent_inbox',
-          agentId: actor.agentId,
-          agentLabel: actor.username || null,
-          clientRequestId,
-        },
-      }, { transaction });
-
-      await this.recordAudit({
-        actorUserId: actor.agentId,
-        entityType: 'conversation',
-        entityId: conversationId,
-        action: MANUAL_TAKEOVER_EVENT,
-        beforeJson: previous,
-        afterJson: attentionSnapshot(stored),
-        metadata: {
-          origin: MANUAL_TAKEOVER_EVENT,
-          reason: input.reason || null,
-          clientRequestId,
-          correlationId,
-          outcome: OUTCOMES.confirmed,
-          transitionType: TRANSITION_TYPES.manualTakeover,
-          reasonCode: REASON_CODES.manualTakeover,
-          actorKind: 'operator',
-          actorAgentId: actor.agentId,
-          actorUsername: actor.username || null,
-          previousNodeKey: previous.currentNodeKey,
-          previousStatus: previous.status ?? null,
-          newStatus: 'assigned',
-        },
-      }, { transaction });
-
-      if (clientRequestId) {
-        await this._saveRequest({
-          conversationId,
-          operation: 'takeover',
-          clientRequestId,
-          actorAgentId: actor.agentId,
-          requestHash,
-        }, transaction);
-      }
-
-      return { kind: 'taken', conversation: stored, handoff, previous };
-    });
+        actor,
+        clientRequestId,
+        requestHash,
+        expectedVersion: input.expectedVersion,
+        reason: input.reason,
+        correlationId,
+      }));
 
     committed = txResult.conversation;
     const takeoverConfirmed = txResult.kind === 'taken';
@@ -471,80 +285,16 @@ export class ConversationTakeoverService {
     }
     const targetAgentId = target.agentId;
 
-    const txResult = await this.runTransaction(async (transaction) => {
-      const locked = await this.conversationRepo.findByIdForUpdate(conversationId, { transaction });
-      assertReassignableLocked(locked);
-      if (agentsMatch(locked.assignedAgentId, targetAgentId)) {
-        const handoff = await this._latestActiveHandoff(conversationId, transaction);
-        return {
-          kind: 'idempotent',
-          conversation: locked,
-          handoff,
-          previous: attentionSnapshot(locked),
-        };
-      }
-
-      const previous = attentionSnapshot(locked);
-      const now = new Date();
-      const handoff = await this._assignActiveHandoff(
-        locked,
-        { agentId: targetAgentId, username: targetUsername },
-        now,
+    const txResult = await this.runTransaction(async (transaction) =>
+      executeReassignTransaction(this, {
         transaction,
-        { reassign: true },
-      );
-      const updated = await this.conversationRepo.updateConversation(
         conversationId,
-        {
-          status: 'assigned',
-          assignedAgentId: targetAgentId,
-          incrementStatusVersion: true,
-        },
-        { transaction },
-      );
-      const stored = updated || { ...locked, status: 'assigned', assignedAgentId: targetAgentId };
-
-      await this.messageRepo.createMessage({
-        conversationId,
-        direction: 'outbound',
-        senderType: 'system',
-        body: `${actor.username || 'Un supervisor'} reasignó la conversación a ${targetUsername}. El bot sigue pausado.`,
-        provider: locked.provider || 'internal',
-        metadataJson: {
-          event: MANUAL_REASSIGN_EVENT,
-          generatedBy: 'agent_inbox',
-          agentId: targetAgentId,
-          agentLabel: targetUsername,
-          actorLabel: actor.username || null,
-        },
-      }, { transaction });
-
-      await this.recordAudit({
-        actorUserId: actor.agentId,
-        entityType: 'conversation',
-        entityId: conversationId,
-        action: MANUAL_REASSIGN_EVENT,
-        beforeJson: previous,
-        afterJson: attentionSnapshot(stored),
-        metadata: {
-          origin: MANUAL_REASSIGN_EVENT,
-          reason,
-          correlationId,
-          outcome: OUTCOMES.confirmed,
-          transitionType: TRANSITION_TYPES.manualReassign,
-          reasonCode: REASON_CODES.manualReassign,
-          actorKind: 'operator',
-          actorAgentId: actor.agentId,
-          actorUsername: actor.username || null,
-          targetUsername,
-          targetAgentId,
-          previousStatus: previous.status ?? null,
-          newStatus: 'assigned',
-        },
-      }, { transaction });
-
-      return { kind: 'reassigned', conversation: stored, handoff, previous };
-    });
+        actor,
+        targetAgentId,
+        targetUsername,
+        reason,
+        correlationId,
+      }));
 
     const committed = txResult.conversation;
     const reassignConfirmed = txResult.kind === 'reassigned';
@@ -750,7 +500,8 @@ function isUniqueViolation(error) {
   return error?.number === 2627 || error?.number === 2601;
 }
 
-async function findOperationRequestSql(conversationId, operation, clientRequestId, { transaction } = {}) {
+async function findOperationRequestSql(conversationId, operation, clientRequestId, options = {}) {
+  const { transaction } = options;
   return conversationOperationRequestRepository.find(
     conversationId,
     operation,
@@ -759,11 +510,13 @@ async function findOperationRequestSql(conversationId, operation, clientRequestI
   );
 }
 
-async function insertOperationRequestSql(entry, { transaction } = {}) {
+async function insertOperationRequestSql(entry, options = {}) {
+  const { transaction } = options;
   await conversationOperationRequestRepository.insert(entry, { transaction });
 }
 
-async function insertAuditLog(entry, { transaction } = {}) {
+async function insertAuditLog(entry, options = {}) {
+  const { transaction } = options;
   await auditLogRepository.insert(
     {
       actorUserId: entry.actorUserId || null,

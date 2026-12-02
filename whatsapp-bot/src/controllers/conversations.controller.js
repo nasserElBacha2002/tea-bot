@@ -5,42 +5,39 @@ import conversationTakeoverService, {
 } from '../services/conversation-takeover.service.js';
 import { canTakeoverConversation } from '../auth/roles.js';
 import { sendSuccess, sendApiError, HTTP_STATUS } from '../utils/http-errors.js';
+import { createHttpAppError, readApiErrorFields } from '../utils/http-app-error.js';
 import { finishConversationSearchRequest } from '../middleware/conversation-search-rate-limit.middleware.js';
 
 function requireConversationOperator(req) {
   const actor = actorFromAdminUser(req.adminUser);
   if (!actor || !canTakeoverConversation(actor.role)) {
-    const error = new Error('No tenés permiso para operar esta conversación.');
-    error.code = 'FORBIDDEN';
-    error.httpStatus = 403;
-    error.apiError = 'FORBIDDEN';
-    error.apiMessage = error.message;
-    throw error;
+    throw createHttpAppError('FORBIDDEN', 'No tenés permiso para operar esta conversación.', 403);
   }
   return actor;
 }
 
 function handleServiceError(res, error) {
-  if (error.code === 'CONVERSATION_PERSISTENCE_UNAVAILABLE') {
+  const fields = readApiErrorFields(error);
+  if (fields?.code === 'CONVERSATION_PERSISTENCE_UNAVAILABLE') {
     return sendApiError(res, {
-      error: error.apiError || error.code,
-      message: error.apiMessage || error.message,
+      error: fields.apiError || fields.code,
+      message: fields.apiMessage || (error instanceof Error ? error.message : 'Error'),
       status: HTTP_STATUS.SERVICE_UNAVAILABLE,
-      details: error.details,
+      details: fields.details,
     });
   }
 
-  if (error.apiError || error.code) {
-    const status = error.httpStatus || HTTP_STATUS.INTERNAL_ERROR;
+  if (fields) {
+    const status = fields.httpStatus || HTTP_STATUS.INTERNAL_ERROR;
     return sendApiError(res, {
-      error: error.apiError || error.code,
-      message: error.apiMessage || error.message,
+      error: fields.apiError || fields.code,
+      message: fields.apiMessage || (error instanceof Error ? error.message : 'Error'),
       status,
-      details: error.details,
+      details: fields.details,
     });
   }
 
-  console.error('[ConversationsAPI] unexpected:', error.message);
+  console.error('[ConversationsAPI] unexpected:', error instanceof Error ? error.message : error);
   return sendApiError(res, {
     error: 'INTERNAL_ERROR',
     message: 'Error interno del servidor',

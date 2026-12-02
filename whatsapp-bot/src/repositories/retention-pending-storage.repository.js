@@ -1,3 +1,4 @@
+/** @typedef {import('../types/persistence-options.js').TransactionOptions} TransactionOptions */
 import { query } from '../db/index.js';
 import { absoluteStoragePath, resolveInboundMediaRoot } from '../utils/inbound-media-storage.js';
 
@@ -7,7 +8,9 @@ function normalizeStorageKey(key) {
   return safe;
 }
 
-export async function enqueuePendingStorageDeletes(storageKeys, { transaction } = {}) {
+export async function enqueuePendingStorageDeletes(storageKeys, options = {}) {
+
+  const { transaction } = options;
   const keys = [...new Set((storageKeys || []).map(normalizeStorageKey).filter(Boolean))];
   if (keys.length === 0) return 0;
   let inserted = 0;
@@ -28,7 +31,8 @@ export async function enqueuePendingStorageDeletes(storageKeys, { transaction } 
   return inserted;
 }
 
-export async function listPendingStorageDeletes({ limit = 500, transaction } = {}) {
+export async function listPendingStorageDeletes(options = {}) {
+  const { limit = 500, transaction } = options;
   const safeLimit = Math.min(Math.max(Number(limit) || 500, 1), 2000);
   const { rows } = await query(
     `SELECT TOP ($1) storage_key
@@ -40,7 +44,9 @@ export async function listPendingStorageDeletes({ limit = 500, transaction } = {
   return (rows || []).map((row) => row.storage_key).filter(Boolean);
 }
 
-export async function ackPendingStorageDelete(storageKey, { transaction } = {}) {
+export async function ackPendingStorageDelete(storageKey, options = {}) {
+
+  const { transaction } = options;
   const key = normalizeStorageKey(storageKey);
   if (!key) return;
   await query(
@@ -50,7 +56,8 @@ export async function ackPendingStorageDelete(storageKey, { transaction } = {}) 
   );
 }
 
-export async function countPendingStorageDeletes({ transaction } = {}) {
+export async function countPendingStorageDeletes(options = {}) {
+  const { transaction } = options;
   const { rows } = await query(
     `SELECT COUNT(*) AS total FROM dbo.retention_pending_storage_deletes`,
     [],

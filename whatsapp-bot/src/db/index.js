@@ -56,9 +56,13 @@ export function applyQueryPlaceholders(text, paramCount) {
 
 /**
  * Ejecuta SQL con placeholders $1, $2… (se mapean a @p0, @p1 para mssql).
+ * @param {string} text
+ * @param {unknown[]} [params]
+ * @param {{ transaction?: import('mssql').Transaction }} [options]
  * @returns {Promise<{ rows: object[] }>}
  */
-export async function query(text, params = [], { transaction } = {}) {
+export async function query(text, params = [], options = {}) {
+  const { transaction } = options;
   const p = await getPool();
   if (!p) {
     throw new Error('Database pool is not available');
@@ -77,7 +81,9 @@ export async function query(text, params = [], { transaction } = {}) {
 
 /**
  * Ejecuta fn dentro de una transacción SQL Server.
+ * @template T
  * @param {(transaction: import('mssql').Transaction) => Promise<T>} fn
+ * @returns {Promise<T>}
  */
 export async function withTransaction(fn) {
   const p = await getPool();

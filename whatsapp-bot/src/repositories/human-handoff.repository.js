@@ -1,3 +1,4 @@
+/** @typedef {import('../types/persistence-options.js').TransactionOptions} TransactionOptions */
 import { query } from '../db/index.js';
 
 function canonicalAgentId(value) {
@@ -25,7 +26,8 @@ function mapRow(row) {
 }
 
 class HumanHandoffRepository {
-  async createHandoff(data, { transaction } = {}) {
+  async createHandoff(data, options = {}) {
+    const { transaction } = options;
     const {
       conversationId,
       requestedBy,
@@ -46,7 +48,9 @@ class HumanHandoffRepository {
     return mapRow(rows[0]);
   }
 
-  async findActiveByConversationIdForUpdate(conversationId, { transaction } = {}) {
+  async findActiveByConversationIdForUpdate(conversationId, options = {}) {
+
+    const { transaction } = options;
     const { rows } = await query(
       `SELECT * FROM dbo.human_handoffs WITH (UPDLOCK, ROWLOCK)
        WHERE conversation_id = $1 AND status IN (N'pending', N'assigned')
@@ -61,7 +65,8 @@ class HumanHandoffRepository {
    * Resuelve todos los handoffs activos de una conversación dentro de una transacción.
    * @returns {Promise<string[]>} ids resueltos
    */
-  async resolveActiveHandoffs(conversationId, patch = {}, { transaction } = {}) {
+  async resolveActiveHandoffs(conversationId, patch = {}, options = {}) {
+    const { transaction } = options;
     const resolvedAt = patch.resolvedAt ?? new Date();
     const resolutionNote = patch.resolutionNote ?? null;
     const { rows } = await query(
@@ -82,7 +87,8 @@ class HumanHandoffRepository {
    * Garantiza un único handoff pending bajo lock de filas activas.
    * @returns {Promise<{ handoff: object, created: boolean }>}
    */
-  async ensurePendingHandoffAtomic(conversationId, data, { transaction } = {}) {
+  async ensurePendingHandoffAtomic(conversationId, data, options = {}) {
+    const { transaction } = options;
     const active = await this.findActiveByConversationIdForUpdate(conversationId, { transaction });
     if (active.length > 0) {
       const pending = active.find((row) => row.status === 'pending');
@@ -147,7 +153,9 @@ class HumanHandoffRepository {
     return mapRow(rows[0]);
   }
 
-  async updateHandoff(id, patch, { transaction } = {}) {
+  async updateHandoff(id, patch, options = {}) {
+
+    const { transaction } = options;
     const fields = [];
     const values = [];
     let i = 1;

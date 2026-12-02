@@ -7,6 +7,7 @@ import {
 } from './conversation-sheet-sync-recovery.service.js';
 import { withTransaction } from '../db/index.js';
 import { resolveContactEmailSourceEvent } from '../utils/contact-email-source-event.js';
+import { createHttpAppError } from '../utils/http-app-error.js';
 
 /**
  * Returns stored email for a conversation row (already loaded).
@@ -82,10 +83,11 @@ export async function saveContactEmailForConversation(conversation, rawEmail, op
 
   const validation = validateContactEmail(rawEmail);
   if (!validation.valid) {
-    const err = new Error(validation.message);
-    err.code = 'INVALID_CONTACT_EMAIL';
-    err.httpStatus = 400;
-    throw err;
+    throw createHttpAppError(
+      'INVALID_CONTACT_EMAIL',
+      'message' in validation ? validation.message : 'Email inválido',
+      400,
+    );
   }
 
   const email = validation.normalized;
@@ -132,10 +134,11 @@ export async function saveContactEmailForConversation(conversation, rawEmail, op
   }
 
   if (!source.allowSqlWrite) {
-    const err = new Error('Falta timestamp confiable del evento de captura.');
-    err.code = 'MISSING_SOURCE_EVENT_AT';
-    err.httpStatus = 409;
-    throw err;
+    throw createHttpAppError(
+      'MISSING_SOURCE_EVENT_AT',
+      'Falta timestamp confiable del evento de captura.',
+      409,
+    );
   }
 
   let sqlResult = { updated: 0, skipped: true, conversationIds: [] };
