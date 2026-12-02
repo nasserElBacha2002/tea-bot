@@ -176,6 +176,8 @@ test('delivery status no pisa un estado final', () => {
   assert.equal(shouldApplyDeliveryStatus('delivered', 'failed'), false);
   assert.equal(shouldApplyDeliveryStatus('read', 'delivered'), false);
   assert.equal(shouldApplyDeliveryStatus('sent', 'failed'), true);
+  assert.equal(shouldApplyDeliveryStatus('sent', 'undelivered'), true);
+  assert.equal(shouldApplyDeliveryStatus('undelivered', 'delivered'), false);
   assert.equal(shouldApplyDeliveryStatus('delivered', 'read'), true);
 });
 

@@ -120,6 +120,41 @@ test('processStatusCallback conserva failed y error de Twilio', async () => {
   restoreDeps();
 });
 
+test('processStatusCallback registra undelivered como fallo terminal', async () => {
+  deliveryDeps.repository = {
+    ...repository,
+    applyDeliveryStatusAdvance: async (row) => {
+      assert.equal(row.status, 'undelivered');
+      assert.equal(row.errorCode, '30003');
+      return { applied: true, previous: 'sent' };
+    },
+  };
+  deliveryDeps.conversationMessageRepository = {
+    findByProviderMessageId: async () => null,
+  };
+
+  const undelivered = await twilioMessageDeliveryService.processStatusCallback({
+    MessageSid: 'SM-UND',
+    MessageStatus: 'undelivered',
+    ErrorCode: '30003',
+    ErrorMessage: 'Unreachable destination',
+  });
+  assert.equal(undelivered.applied, true);
+
+  deliveryDeps.repository.applyDeliveryStatusAdvance = async () => ({
+    applied: false,
+    previous: 'undelivered',
+    reason: 'stale_or_duplicate',
+  });
+  const regress = await twilioMessageDeliveryService.processStatusCallback({
+    MessageSid: 'SM-UND',
+    MessageStatus: 'delivered',
+  });
+  assert.equal(regress.applied, false);
+
+  restoreDeps();
+});
+
 test('notifyLinkedOutboundDelivery publica solo el mensaje vinculado', async () => {
   let published = null;
   deliveryDeps.repository = {
