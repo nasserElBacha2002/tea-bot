@@ -69,7 +69,9 @@ class ConversationRepository {
     return mapRow(rows[0]);
   }
 
-  async findById(id, { transaction } = {}) {
+  async findById(id, options = {}) {
+
+    const { transaction } = options;
     const { rows } = await query(
       'SELECT TOP (1) * FROM dbo.conversations WHERE id = $1',
       [id],
@@ -78,7 +80,9 @@ class ConversationRepository {
     return mapRow(rows[0]);
   }
 
-  async findByIdForUpdate(id, { transaction } = {}) {
+  async findByIdForUpdate(id, options = {}) {
+
+    const { transaction } = options;
     const { rows } = await query(
       `SELECT TOP (1) * FROM dbo.conversations WITH (UPDLOCK, ROWLOCK)
        WHERE id = $1`,
@@ -653,7 +657,8 @@ class ConversationRepository {
    * DELETE explícito por id (cleanup de tests / seed). No usar para retención.
    * Dependientes cascadian; audit_logs no tiene FK y se conservan.
    */
-  async deleteByIds(ids, { transaction } = {}) {
+  async deleteByIds(ids, options = {}) {
+    const { transaction } = options;
     const uniqueIds = [...new Set((ids || []).filter(Boolean))];
     if (uniqueIds.length === 0) return [];
 

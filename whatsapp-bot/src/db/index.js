@@ -81,7 +81,9 @@ export async function query(text, params = [], options = {}) {
 
 /**
  * Ejecuta fn dentro de una transacción SQL Server.
+ * @template T
  * @param {(transaction: import('mssql').Transaction) => Promise<T>} fn
+ * @returns {Promise<T>}
  */
 export async function withTransaction(fn) {
   const p = await getPool();

@@ -5,10 +5,8 @@ import conversationSearchRepository from '../repositories/conversation-search.re
 import conversationSessionRepository from '../repositories/conversation-session.repository.js';
 import humanHandoffRepository from '../repositories/human-handoff.repository.js';
 import conversationService from './conversation.service.js';
-import conversationBotLifecycleService from './conversation-bot-lifecycle.service.js';
 import sessionService from './session.service.js';
 import { ensureConversationDbReady } from '../db/conversation-db-health.js';
-import { withTransaction } from '../db/index.js';
 import {
   mapConversationPublic,
   mapHumanHandoffPublic,
@@ -19,16 +17,11 @@ import {
 import {
   notifyConversationAssigned,
   notifyConversationMessageCreated,
-  notifyConversationReturnedToBot,
   notifyConversationUpdated,
 } from '../realtime/conversation-live.notify.js';
 import { validateContactName } from '../utils/contact-name.js';
 import { agentsMatch } from '../utils/agent-identity.js';
 import { canTakeoverConversation } from '../auth/roles.js';
-import {
-  RETURN_TO_BOT_BODY,
-  RETURN_TO_BOT_EVENT,
-} from '../utils/conversation-reentry-policy.js';
 import conversationTakeoverService, {
   actorFromAdminUser,
   isManualTakeoverEnabled,
@@ -48,16 +41,16 @@ import {
   parseConversationMessagesQuery,
   parsePositiveInt,
 } from './conversation-inbox/messages-query.js';
-import {
-  HUMAN_REPLY_STATUSES,
-  humanAttentionReplyAllowed,
-  parseListFilters,
-  withAttention,
-} from './conversation-inbox/filters.js';
+import { parseListFilters, withAttention } from './conversation-inbox/filters.js';
 import {
   resolveInboxAttachmentFile,
   streamInboxAttachmentToResponse,
 } from './conversation-inbox/attachments.js';
+import {
+  buildOwnedAgentOutboundContext,
+  buildSharedAgentOutboundContext,
+} from './conversation-inbox/agent-outbound-context.js';
+import { returnInboxConversationToBot } from './conversation-inbox/return-to-bot.js';
 
 const appError = createHttpAppError;
 
@@ -379,7 +372,23 @@ export class ConversationInboxService {
     }
   }
 
+  async _buildAgentOutboundContext(conversationId, agentId, actor) {
+    if (isManualTakeoverEnabled()) {
+      return this._buildOwnedAgentOutboundContext(conversationId, actor);
+    }
+    return this._buildSharedAgentOutboundContext(conversationId, agentId);
+  }
+
+  async _buildOwnedAgentOutboundContext(conversationId, actor) {
+    return buildOwnedAgentOutboundContext(conversationId, actor);
+  }
+
+  async _buildSharedAgentOutboundContext(conversationId, agentId) {
+    return buildSharedAgentOutboundContext(this, conversationId, agentId);
+  }
+
   async sendAgentMessage(conversationId, body, agentId, actor = null, options = {}) {
+    await this.ensureReady();
     const ctx = await this._buildAgentOutboundContext(conversationId, agentId, actor);
     if (Array.isArray(options.attachments) && options.attachments.length > 0) {
       return agentOutboundSendService.sendBatch(ctx, {
@@ -422,163 +431,8 @@ export class ConversationInboxService {
     });
   }
 
-  async _buildAgentOutboundContext(conversationId, agentId, actor) {
-    if (isManualTakeoverEnabled()) {
-      return this._buildOwnedAgentOutboundContext(conversationId, actor);
-    }
-    return this._buildSharedAgentOutboundContext(conversationId, agentId);
-  }
-
-  async _buildOwnedAgentOutboundContext(conversationId, actor) {
-    await this.ensureReady();
-    const viewer = actorFromAdminUser(actor);
-    if (!viewer) {
-      throw appError('FORBIDDEN', 'No tenés permiso para responder esta conversación.', 403);
-    }
-
-    let conversation = await conversationRepository.getConversationById(conversationId);
-    if (!conversation) throw appError('NOT_FOUND', 'Conversación no encontrada', 404);
-    if (conversation.status === 'closed') {
-      throw appError('CONVERSATION_CLOSED', 'No se puede responder una conversación cerrada', 409);
-    }
-    if (conversation.status === 'bot') {
-      throw appError(
-        'CONVERSATION_BOT_ACTIVE',
-        'Para responder, primero tomá la conversación o derivá al equipo humano',
-        409,
-      );
-    }
-    if (conversation.status === 'waiting_human') {
-      await conversationTakeoverService.takeover({ conversationId, actor: viewer });
-      conversation = await conversationRepository.getConversationById(conversationId);
-    }
-
-    const authorized = await withTransaction(async (transaction) => {
-      const locked = await conversationRepository.findByIdForUpdate(conversationId, { transaction });
-      if (!locked) throw appError('NOT_FOUND', 'Conversación no encontrada', 404);
-      if (!humanAttentionReplyAllowed(locked, viewer)) {
-        throw appError(
-          'CONVERSATION_OWNED',
-          'La conversación ya está asignada a otro agente.',
-          409,
-          { assignedAgentId: locked.assignedAgentId },
-        );
-      }
-      return locked;
-    });
-
-    return {
-      conversation: authorized,
-      actorAgentId: viewer.agentId,
-      viewer,
-      touchConversationInTransaction: async (id, ctx, { transaction } = {}) => {
-        const locked = await conversationRepository.findByIdForUpdate(id, { transaction });
-        const stillReplyable = Boolean(locked) && humanAttentionReplyAllowed(locked, ctx.viewer);
-        return conversationRepository.updateConversation(
-          id,
-          stillReplyable
-            ? { status: 'assigned', assignedAgentId: locked.assignedAgentId, lastMessageAt: new Date() }
-            : { lastMessageAt: new Date() },
-          { transaction },
-        ) || locked;
-      },
-      touchConversationAfterSend: async (id, ctx) => {
-        const current = await conversationRepository.getConversationById(id);
-        const stillReplyable = Boolean(current) && humanAttentionReplyAllowed(current, ctx.viewer);
-        return conversationRepository.updateConversation(
-          id,
-          stillReplyable
-            ? { status: 'assigned', assignedAgentId: current.assignedAgentId, lastMessageAt: new Date() }
-            : { lastMessageAt: new Date() },
-        ) || current;
-      },
-    };
-  }
-
-  async _buildSharedAgentOutboundContext(conversationId, agentId) {
-    await this.ensureReady();
-    let conversation = await conversationRepository.getConversationById(conversationId);
-    if (!conversation) {
-      throw appError('NOT_FOUND', 'Conversación no encontrada', 404);
-    }
-    if (conversation.status === 'closed') {
-      throw appError(
-        'CONVERSATION_CLOSED',
-        'No se puede responder una conversación cerrada',
-        409,
-      );
-    }
-    if (conversation.status === 'bot') {
-      throw appError(
-        'CONVERSATION_BOT_ACTIVE',
-        'Para responder, primero tomá la conversación o derivá al equipo humano',
-        409,
-      );
-    }
-
-    if (conversation.status === 'waiting_human') {
-      const claimed = await this.claimConversation(conversationId, agentId, null);
-      conversation = await conversationRepository.getConversationById(claimed.conversation.id);
-    }
-
-    if (!HUMAN_REPLY_STATUSES.has(conversation.status)) {
-      throw appError('INVALID_STATE', 'Estado de conversación no compatible con respuesta manual', 409);
-    }
-
-    const patchAssigned = {
-      status: 'assigned',
-      assignedAgentId: agentId,
-      lastMessageAt: new Date(),
-    };
-
-    return {
-      conversation,
-      actorAgentId: agentId,
-      touchConversationInTransaction: async (id, _ctx, { transaction } = {}) =>
-        conversationRepository.updateConversation(id, patchAssigned, { transaction }) || conversation,
-      touchConversationAfterSend: async (id) =>
-        conversationRepository.updateConversation(id, patchAssigned) || conversation,
-    };
-  }
-
-  async _returnConversationToBot(conversationId, {
-    resolutionNote = null,
-    systemMessage = RETURN_TO_BOT_BODY,
-    generatedBy = 'agent_inbox',
-    actor = null,
-  } = {}) {
-    const conversation = await conversationRepository.getConversationById(conversationId);
-    if (!conversation) {
-      throw appError('NOT_FOUND', 'Conversación no encontrada', 404);
-    }
-
-    const correlationId = ensureCorrelationId();
-    const reasonCode = generatedBy === 'agent_inbox_close'
-      ? REASON_CODES.inboxClose
-      : REASON_CODES.inboxReturn;
-    const { conversation: updated } = await conversationBotLifecycleService.returnConversationToBot(
-      conversation,
-      {
-        resolutionNote,
-        actor,
-        takeoverEnabled: isManualTakeoverEnabled(),
-        correlationId,
-        reasonCode,
-      },
-    );
-
-    await conversationMessageRepository.createMessage({
-      conversationId,
-      direction: 'outbound',
-      senderType: 'system',
-      body: systemMessage,
-      provider: conversation.provider,
-      metadataJson: { event: RETURN_TO_BOT_EVENT, generatedBy },
-    });
-
-    const result = { conversation: mapConversationPublic(updated) };
-    notifyConversationReturnedToBot(updated);
-    return result;
+  async _returnConversationToBot(conversationId, options = {}) {
+    return returnInboxConversationToBot(conversationId, options);
   }
 
   async closeConversation(conversationId, resolutionNote = null, actor = null) {

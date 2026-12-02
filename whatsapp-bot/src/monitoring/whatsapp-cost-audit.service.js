@@ -334,7 +334,7 @@ function monthlyTotalsByCalendarMonth(dailyMerged, metricsWindow, usageQuality) 
 }
 
 /**
- * @param {{ days?: number, asOf?: Date, fetchUsage?: boolean, metricsOverride?: object }} options
+ * @param {import('../types/monitoring-options.js').WhatsAppCostAuditOptions} [options]
  */
 export async function getWhatsAppCostAudit(options = {}) {
   const days = options.days ?? 30;

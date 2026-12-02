@@ -7,6 +7,8 @@ test('sendAgentMessage delega lote a sendBatch', async () => {
   const calls = [];
   const prevBatch = agentOutboundSendService.sendBatch;
   const prevCtx = conversationInboxService._buildSharedAgentOutboundContext;
+  const prevReady = conversationInboxService.ensureReady;
+  conversationInboxService.ensureReady = async () => {};
   conversationInboxService._buildSharedAgentOutboundContext = async () => ({
     conversation: { id: 'c1', provider: 'internal', status: 'assigned' },
     actorAgentId: 'a1',
@@ -30,12 +32,15 @@ test('sendAgentMessage delega lote a sendBatch', async () => {
   } finally {
     agentOutboundSendService.sendBatch = prevBatch;
     conversationInboxService._buildSharedAgentOutboundContext = prevCtx;
+    conversationInboxService.ensureReady = prevReady;
   }
 });
 
 test('sendAgentMessage propaga error Twilio en envío individual', async () => {
   const prevSingle = agentOutboundSendService.sendSingleItem;
   const prevCtx = conversationInboxService._buildSharedAgentOutboundContext;
+  const prevReady = conversationInboxService.ensureReady;
+  conversationInboxService.ensureReady = async () => {};
   conversationInboxService._buildSharedAgentOutboundContext = async () => ({
     conversation: { id: 'c1', provider: 'twilio', status: 'assigned' },
     actorAgentId: 'a1',
@@ -56,5 +61,6 @@ test('sendAgentMessage propaga error Twilio en envío individual', async () => {
   } finally {
     agentOutboundSendService.sendSingleItem = prevSingle;
     conversationInboxService._buildSharedAgentOutboundContext = prevCtx;
+    conversationInboxService.ensureReady = prevReady;
   }
 });

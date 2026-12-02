@@ -80,7 +80,7 @@ export function mapMetricsWindowRow(row) {
 
 /**
  * Métricas diarias persistidas en SQL (no usage Twilio). Conteos = filas de mensaje / filas de SID.
- * @param {{ days?: number, asOf?: Date }} options
+ * @param {import('../types/monitoring-options.js').WhatsAppMetricsDayRange} range
  */
 export async function getDailyWhatsAppMetricsForDayRange({ startDayAr, endDayAr, asOf = new Date() }) {
   if (!isConversationDbEnabled()) {

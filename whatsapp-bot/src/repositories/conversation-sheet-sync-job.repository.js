@@ -1,3 +1,4 @@
+/** @typedef {import('../types/persistence-options.js').TransactionOptions} TransactionOptions */
 import { query, isConversationDbEnabled } from '../db/index.js';
 
 const SYNC_JOB_LEASE_SECONDS = 120;

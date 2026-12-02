@@ -1,3 +1,4 @@
+/** @typedef {import('../types/persistence-options.js').TransactionOptions} TransactionOptions */
 import { query, parseJsonColumn, isConversationDbEnabled } from '../db/index.js';
 
 function serializeJson(value) {
@@ -83,7 +84,9 @@ class FlowDbRepository {
     return rows[0]?.checksum || null;
   }
 
-  async deleteVersionChildren(flowVersionId, { transaction } = {}) {
+  async deleteVersionChildren(flowVersionId, options = {}) {
+
+    const { transaction } = options;
     await query(
       `DELETE t FROM dbo.flow_transitions t
        INNER JOIN dbo.flow_nodes n ON n.id = t.flow_node_id

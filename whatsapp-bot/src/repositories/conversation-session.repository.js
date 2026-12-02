@@ -1,3 +1,4 @@
+/** @typedef {import('../types/persistence-options.js').TransactionOptions} TransactionOptions */
 import { query, parseJsonColumn } from '../db/index.js';
 
 function mapRow(row) {
@@ -33,7 +34,9 @@ class ConversationSessionRepository {
     return mapRow(rows[0]);
   }
 
-  async findActiveByConversationId(conversationId, { transaction } = {}) {
+  async findActiveByConversationId(conversationId, options = {}) {
+
+    const { transaction } = options;
     const { rows } = await query(
       `SELECT TOP (1) * FROM dbo.conversation_sessions
        WHERE conversation_id = $1 AND status = N'active'
@@ -48,7 +51,8 @@ class ConversationSessionRepository {
    * Sesión que ya existía al devolver la conversación al bot.
    * Una sesión creada después, por el fallback, no es el punto de retoma.
    */
-  async findLatestStartedAtOrBefore(conversationId, at, { transaction } = {}) {
+  async findLatestStartedAtOrBefore(conversationId, at, options = {}) {
+    const { transaction } = options;
     const { rows } = await query(
       `SELECT TOP (1) * FROM dbo.conversation_sessions
        WHERE conversation_id = $1 AND started_at <= $2
@@ -60,7 +64,8 @@ class ConversationSessionRepository {
   }
 
   /** Sesión abierta más reciente (active o paused). */
-  async findLatestOpenByConversationId(conversationId, { transaction } = {}) {
+  async findLatestOpenByConversationId(conversationId, options = {}) {
+    const { transaction } = options;
     const { rows } = await query(
       `SELECT TOP (1) * FROM dbo.conversation_sessions
        WHERE conversation_id = $1 AND status IN (N'active', N'paused')
@@ -71,7 +76,9 @@ class ConversationSessionRepository {
     return mapRow(rows[0]);
   }
 
-  async createSession(data, { transaction } = {}) {
+  async createSession(data, options = {}) {
+
+    const { transaction } = options;
     const {
       conversationId,
       flowId,
@@ -105,7 +112,9 @@ class ConversationSessionRepository {
     return mapRow(rows[0]);
   }
 
-  async updateSession(id, patch, { transaction } = {}) {
+  async updateSession(id, patch, options = {}) {
+
+    const { transaction } = options;
     const fields = [];
     const values = [];
     let i = 1;
@@ -179,7 +188,8 @@ class ConversationSessionRepository {
   }
 
   /** La toma manual pausa la sesión de flujo. No la borra: el regreso al bot todavía puede leerla. */
-  async pauseAllOpenForConversation(conversationId, { transaction } = {}) {
+  async pauseAllOpenForConversation(conversationId, options = {}) {
+    const { transaction } = options;
     const { rows } = await query(
       `UPDATE dbo.conversation_sessions
        SET status = N'paused', updated_at = SYSUTCDATETIME()
@@ -192,7 +202,8 @@ class ConversationSessionRepository {
   }
 
   /** Finaliza sesiones abiertas (active o paused). Idempotente. */
-  async endAllOpenForConversation(conversationId, endedAt = new Date(), { transaction } = {}) {
+  async endAllOpenForConversation(conversationId, endedAt = new Date(), options = {}) {
+    const { transaction } = options;
     const { rows } = await query(
       `UPDATE dbo.conversation_sessions
        SET status = N'ended', ended_at = $2, updated_at = SYSUTCDATETIME()

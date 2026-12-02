@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import conversationRepository from '../repositories/conversation.repository.js';
 import conversationMessageRepository from '../repositories/conversation-message.repository.js';
 import attachmentRepository from '../repositories/conversation-message-attachment.repository.js';
@@ -32,6 +31,7 @@ import {
   tryAcquireOutboundDispatchLease,
   twilioOutcomeFromError,
 } from './agent-outbound-send/helpers.js';
+import { deliverReservedMessage } from './agent-outbound-send/delivery.js';
 
 export { OUTBOUND_DELIVERY_STATES } from './agent-outbound-send/constants.js';
 export {
@@ -485,158 +485,16 @@ class AgentOutboundSendService {
   }
 
   async _deliverReservedMessage(ctx, persisted, { trimmedBody }) {
-    const attachmentRows = persisted.attachmentRow ? [persisted.attachmentRow] : [];
-    let liveMessage = await conversationMessageRepository.findById(persisted.message.id);
-    const deliveryState = liveMessage?.metadataJson?.outboundDelivery?.state;
-    if (liveMessage?.providerMessageId || deliveryState === OUTBOUND_DELIVERY_STATES.CONFIRMED) {
-      if (liveMessage?.providerMessageId) {
-        await twilioMessageDeliveryService.syncDeliveryAfterOutboundLink(liveMessage);
-      }
-      return {
-        ok: true,
-        idempotent: true,
-        deliveryState: OUTBOUND_DELIVERY_STATES.CONFIRMED,
-        mappedMessage: mapMessagePublic(liveMessage, { attachments: attachmentRows }),
-        conversation: persisted.conversation,
-        notify: false,
-      };
-    }
-    if (deliveryState === OUTBOUND_DELIVERY_STATES.UNCERTAIN) {
-      throw appError(
-        'OUTBOUND_UNCERTAIN',
-        'El envío quedó en estado incierto. No se reintenta automáticamente.',
-        409,
-        { messageId: liveMessage.id },
-      );
-    }
-
-    const mappedPending = mapMessagePublic(liveMessage, { attachments: attachmentRows });
-
-    const isSeed = await this._isSeedConversation(ctx.conversation.id);
-    if (!this._shouldCallTwilio(ctx.conversation, isSeed)) {
-      const confirmed = await this._finalizeDelivery(persisted.message.id, {
-        providerMessageId: null,
-        state: OUTBOUND_DELIVERY_STATES.CONFIRMED,
-      });
-      return {
-        ok: true,
-        idempotent: !persisted.created,
-        deliveryState: OUTBOUND_DELIVERY_STATES.CONFIRMED,
-        mappedMessage: mapMessagePublic(confirmed, { attachments: attachmentRows }),
-        conversation: persisted.conversation,
-        notify: persisted.created,
-      };
-    }
-
-    const workerId = randomUUID();
-    const acquired = await this._acquireDispatchLease(persisted.message.id, workerId);
-    if (!acquired) {
-      const refreshed = await conversationMessageRepository.findById(persisted.message.id);
-      const refreshState = refreshed?.metadataJson?.outboundDelivery?.state;
-      if (refreshState === OUTBOUND_DELIVERY_STATES.UNCERTAIN) {
-        throw appError(
-          'OUTBOUND_UNCERTAIN',
-          'El envío quedó en estado incierto. No se reintenta automáticamente.',
-          409,
-          { messageId: persisted.message.id },
-        );
-      }
-      if (refreshed?.providerMessageId || refreshState === OUTBOUND_DELIVERY_STATES.CONFIRMED) {
-        if (refreshed?.providerMessageId) {
-          await twilioMessageDeliveryService.syncDeliveryAfterOutboundLink(refreshed);
-        }
-        const attachments = attachmentRows.length
-          ? attachmentRows
-          : await attachmentRepository.findByMessageId(persisted.message.id);
-        return {
-          ok: true,
-          idempotent: true,
-          deliveryState: OUTBOUND_DELIVERY_STATES.CONFIRMED,
-          mappedMessage: mapMessagePublic(refreshed, { attachments }),
-          conversation: persisted.conversation,
-          notify: false,
-        };
-      }
-      throw appError(
-        'OUTBOUND_IN_PROGRESS',
-        'Otro envío con el mismo identificador está en curso.',
-        409,
-        { messageId: persisted.message.id },
-      );
-    }
-
-    let mediaUrl = null;
-    const attachmentRow = persisted.attachmentRow;
-    if (attachmentRow?.storageKey && attachmentRow?.mimeType) {
-      mediaUrl = buildTwilioMediaUrlForStoredObject(
-        attachmentRow.storageKey,
-        attachmentRow.mimeType,
-        attachmentRow.originalName,
-      );
-    }
-
-    let providerMessageId = null;
-    let nextDeliveryState = OUTBOUND_DELIVERY_STATES.CONFIRMED;
-    let error = null;
-    try {
-      providerMessageId = await this._callTwilio(ctx.conversation.phoneNumber, {
-        body: trimmedBody,
-        mediaUrl,
-      });
-    } catch (twilioError) {
-      const outcome = twilioOutcomeFromError(twilioError);
-      nextDeliveryState = outcome.state;
-      error = {
-        code: twilioError.code || twilioError.apiError || 'TWILIO_SEND_FAILED',
-        message: twilioError.apiMessage || twilioError.message,
-        retryable: outcome.retryable,
-      };
-      await this._finalizeDelivery(persisted.message.id, {
-        providerMessageId: null,
-        state: nextDeliveryState,
-        error: error.message,
-      });
-      return {
-        ok: false,
-        idempotent: !persisted.created,
-        deliveryState: nextDeliveryState,
-        mappedMessage: mappedPending,
-        conversation: persisted.conversation,
-        notify: false,
-        error,
-      };
-    }
-
-    try {
-      const confirmed = await this._finalizeDelivery(persisted.message.id, {
-        providerMessageId,
-        state: nextDeliveryState,
-      });
-      return {
-        ok: true,
-        idempotent: !persisted.created,
-        deliveryState: nextDeliveryState,
-        mappedMessage: mapMessagePublic(confirmed, { attachments: attachmentRows }),
-        conversation: persisted.conversation,
-        notify: true,
-      };
-    } catch (finalizeError) {
-      try {
-        await this._finalizeDelivery(persisted.message.id, {
-          providerMessageId,
-          state: OUTBOUND_DELIVERY_STATES.UNCERTAIN,
-          error: finalizeError.message || 'finalize_failed',
-        });
-      } catch (markError) {
-        console.warn(`[outbound] failed to mark uncertain: ${markError?.message || markError}`);
-      }
-      throw appError(
-        'OUTBOUND_UNCERTAIN',
-        'El envío quedó en estado incierto. No se reintenta automáticamente.',
-        409,
-        { messageId: persisted.message.id, providerMessageId },
-      );
-    }
+    return deliverReservedMessage({
+      ctx,
+      persisted,
+      trimmedBody,
+      isSeedConversation: (id) => this._isSeedConversation(id),
+      shouldCallTwilio: (conversation, isSeed) => this._shouldCallTwilio(conversation, isSeed),
+      callTwilio: (phone, payload) => this._callTwilio(phone, payload),
+      finalizeDelivery: (messageId, patch) => this._finalizeDelivery(messageId, patch),
+      acquireDispatchLease: (messageId, workerId) => this._acquireDispatchLease(messageId, workerId),
+    });
   }
 
   async _finalizeDelivery(messageId, { providerMessageId, state, error = null }) {

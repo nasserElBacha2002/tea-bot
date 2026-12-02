@@ -23,4 +23,26 @@
  * }} RetentionBatchOptions
  */
 
+/**
+ * @typedef {TransactionOptions & {
+ *   expectedStatus?: string,
+ *   expectedRetryCount?: number,
+ *   retryAt?: Date | null,
+ * }} AttachmentMutationOptions
+ */
+
+/**
+ * @typedef {TransactionOptions & {
+ *   ownerId?: string,
+ *   jobGeneration?: number,
+ *   payloadHash?: string,
+ * }} SheetSyncJobOptions
+ */
+
+/**
+ * @typedef {TransactionOptions & {
+ *   ownerRunId?: string,
+ * }} InboundLeaseOptions
+ */
+
 export {};

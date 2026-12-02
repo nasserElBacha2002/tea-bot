@@ -1,3 +1,4 @@
+/** @typedef {import('../types/persistence-options.js').TransactionOptions} TransactionOptions */
 import { query, isConversationDbEnabled } from '../db/index.js';
 
 /** Valores persistidos en `audit_logs.action` (alineados a TRANSITION_TYPES). */
@@ -58,7 +59,9 @@ class AuditLogRepository {
     return isConversationDbEnabled();
   }
 
-  async findIdByProviderMessageId(entityType, entityId, action, providerMessageId, { transaction } = {}) {
+  async findIdByProviderMessageId(entityType, entityId, action, providerMessageId, options = {}) {
+
+    const { transaction } = options;
     const { rows } = await query(
       `SELECT TOP (1) id
        FROM dbo.audit_logs WITH (UPDLOCK, HOLDLOCK)
@@ -73,7 +76,9 @@ class AuditLogRepository {
     return rows[0]?.id ?? null;
   }
 
-  async insert(entry, { transaction } = {}) {
+  async insert(entry, options = {}) {
+
+    const { transaction } = options;
     await query(
       `INSERT INTO dbo.audit_logs (
         actor_user_id, entity_type, entity_id, action,
