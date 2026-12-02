@@ -12,6 +12,29 @@ const INITIAL_BACKOFF_MS = 1_000;
 const HEARTBEAT_INTERVAL_MS = 30_000;
 const HEARTBEAT_TIMEOUT_MS = 45_000;
 const LIVE_WS_PATH = '/api/conversations/live';
+const CONTROL_FRAMES = new Set(['ping', 'pong']);
+const LIVE_STATUS_BY_EVENT: Record<string, LiveConnectionStatus | undefined> = {
+  connected: 'live',
+};
+
+function socketControlFrame(
+  ws: WebSocket,
+  type: string,
+  touchHeartbeat: () => void,
+): (() => void) | undefined {
+  const frames: Record<string, () => void> = {
+    ping() {
+      touchHeartbeat();
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'pong', occurredAt: new Date().toISOString() }));
+      }
+    },
+    pong() {
+      touchHeartbeat();
+    },
+  };
+  return frames[type];
+}
 
 function devLog(...args: unknown[]) {
   if (DEV_LOG) console.log('[conversations-live]', ...args);
@@ -136,10 +159,10 @@ export function useConversationsLiveUpdates({
 
   const dispatchEvent = useCallback(
     (event: ConversationLiveEvent) => {
-      if (event.type === 'ping' || event.type === 'pong') return;
-
-      if (event.type === 'connected') {
-        setStatus('live');
+      if (CONTROL_FRAMES.has(event.type)) return;
+      const framedStatus = LIVE_STATUS_BY_EVENT[event.type];
+      if (framedStatus) {
+        setStatus(framedStatus);
         return;
       }
 
@@ -214,15 +237,9 @@ export function useConversationsLiveUpdates({
     ws.onmessage = (ev) => {
       try {
         const parsed = JSON.parse(String(ev.data)) as ConversationLiveEvent & { type: string };
-        if (parsed.type === 'ping') {
-          touchHeartbeat();
-          if (ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: 'pong', occurredAt: new Date().toISOString() }));
-          }
-          return;
-        }
-        if (parsed.type === 'pong') {
-          touchHeartbeat();
+        const control = socketControlFrame(ws, parsed.type, touchHeartbeat);
+        if (control) {
+          control();
           return;
         }
         touchHeartbeat();

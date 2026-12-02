@@ -111,12 +111,32 @@ export interface ConversationEditorReducerState {
   dirty: boolean;
 }
 
+const RESPONSE_KIND_VALUES: Record<
+  ConversationResponseKind,
+  (next: ConversationResponse) => ConversationResponse
+> = {
+  fallback: (next) => ({ ...next, values: [], kind: 'fallback' }),
+  exact: (next) => (
+    !next.values || next.values.length === 0 ? { ...next, values: [''] } : next
+  ),
+  anyOf: (next) => ({ ...next, values: next.values?.length ? next.values : [] }),
+};
+
+const INITIAL_RESPONSE_VALUES: Record<ConversationResponseKind, string[]> = {
+  exact: [''],
+  anyOf: [],
+  fallback: [],
+};
+
 export function conversationEditorReducer(
   state: ConversationEditorReducerState,
   action: ConversationEditorAction
 ): ConversationEditorReducerState {
-  if (action.type === 'HYDRATE') {
-    return { viewModel: action.payload, dirty: false };
+  switch (action.type) {
+    case 'HYDRATE':
+      return { viewModel: action.payload, dirty: false };
+    default:
+      break;
   }
   const vm = state.viewModel;
   if (!vm) return state;
@@ -204,13 +224,12 @@ export function conversationEditorReducer(
       const dest = defaultDestinationForStep(vm, action.stepId);
       const step = vm.steps.find(s => s.internalId === action.stepId);
       if (!step) return state;
-      if (action.kind === 'fallback' && step.responses.some(r => r.kind === 'fallback')) {
-        return state;
-      }
+      const duplicateFallback = action.kind === 'fallback' && step.responses.some(r => r.kind === 'fallback');
+      if (duplicateFallback) return state;
       const base: ConversationResponse = {
         uiId: uuidv4(),
         kind: action.kind,
-        values: action.kind === 'exact' ? [''] : action.kind === 'anyOf' ? [] : [],
+        values: INITIAL_RESPONSE_VALUES[action.kind],
         destinationStepId: dest,
         displayOrder: step.responses.length,
       };
@@ -227,15 +246,8 @@ export function conversationEditorReducer(
         const responses = s.responses.map(r => {
           if (r.uiId !== action.responseUiId) return r;
           let next = { ...r, ...action.patch };
-          if (action.patch.kind === 'fallback') {
-            next = { ...next, values: [], kind: 'fallback' };
-          }
-          if (action.patch.kind === 'exact' && (!next.values || next.values.length === 0)) {
-            next = { ...next, values: [''] };
-          }
-          if (action.patch.kind === 'anyOf') {
-            next = { ...next, values: next.values?.length ? next.values : [] };
-          }
+          const adjust = action.patch.kind ? RESPONSE_KIND_VALUES[action.patch.kind] : undefined;
+          if (adjust) next = adjust(next);
           return next;
         });
         return { ...s, responses: normalizeResponseList(responses) };

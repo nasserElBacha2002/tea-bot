@@ -142,10 +142,17 @@ export function groupTransitionsByTarget(
   });
 }
 
+const DEFAULT_TRANSITION = 'default' as const;
+const END_NODE = 'end' as const;
+
+function isDefaultTransition(t: FlowTransition) {
+  return t.type === DEFAULT_TRANSITION;
+}
+
 function buildTransitionPreview(transitions: FlowTransition[]): string {
   const values: string[] = [];
   for (const t of transitions) {
-    if (t.type === 'default') values.push('por defecto');
+    if (isDefaultTransition(t)) values.push('por defecto');
     else if (t.value != null) {
       if (Array.isArray(t.value)) values.push(...t.value.map(String));
       else values.push(String(t.value));
@@ -164,7 +171,7 @@ export function formatTransitionSummary(
   if (group.count === 0) return `→ ${dest}`;
   if (group.count === 1) {
     const t = group.transitions[0]!;
-    if (t.type === 'default') {
+    if (isDefaultTransition(t)) {
       return style === 'edge' ? `Por defecto → ${dest}` : `Por defecto → ${dest}`;
     }
     const label = transitionValueLabel(t);
@@ -202,7 +209,7 @@ export function formatTransitionSummaryForEdge(
 }
 
 function transitionValueLabel(t: FlowTransition): string {
-  if (t.type === 'default') return 'por defecto';
+  if (isDefaultTransition(t)) return 'por defecto';
   if (t.value == null) return t.type ?? '';
   return Array.isArray(t.value) ? t.value.join(', ') : String(t.value);
 }
@@ -212,7 +219,7 @@ export function getNodeFooterHints(node: FlowNode, issues: NodeIssue[]): string[
   const outCount =
     (node.transitions?.length ?? 0) + (node.nextNode && !node.transitions?.length ? 1 : 0);
 
-  if (node.type === 'end') {
+  if (node.type === END_NODE) {
     hints.push('Finaliza conversación');
   } else if (outCount > 0) {
     hints.push(`${outCount} ${outCount === 1 ? 'salida' : 'salidas'}`);

@@ -20,6 +20,25 @@ function sortTransitionIndex(a: FlowTransition, b: FlowTransition, ai: number, b
   return ai - bi;
 }
 
+type ResponseBase = Omit<ConversationResponse, 'kind' | 'values'>;
+
+const TRANSITION_RESPONSE: Record<string, (t: FlowTransition, base: ResponseBase) => ConversationResponse | null> = {
+  match(t, base) {
+    let matchValue: string | null = null;
+    if (typeof t.value === 'string') matchValue = t.value;
+    else if (typeof t.value === 'number' || typeof t.value === 'boolean') matchValue = String(t.value);
+    if (matchValue === null) return null;
+    return { ...base, kind: 'exact', values: [matchValue] };
+  },
+  matchAny(t, base) {
+    if (!Array.isArray(t.value)) return null;
+    return { ...base, kind: 'anyOf', values: t.value.map(v => String(v)) };
+  },
+  default(_t, base) {
+    return { ...base, kind: 'fallback', values: [] };
+  },
+};
+
 function mapTransitionToResponse(
   t: FlowTransition,
   stepInternalId: string,
@@ -28,59 +47,17 @@ function mapTransitionToResponse(
   const next = t.nextNode;
   if (!next) return { response: null, preserved: false };
 
-  const uiId = createResponseUiId(stepInternalId, index);
-  const displayOrder = index;
-  const enginePriority = t.priority;
-
-  if (t.type === 'match') {
-    let matchValue: string | null = null;
-    if (typeof t.value === 'string') matchValue = t.value;
-    else if (typeof t.value === 'number' || typeof t.value === 'boolean') {
-      matchValue = String(t.value);
-    }
-    if (matchValue !== null) {
-      return {
-        response: {
-          uiId,
-          kind: 'exact',
-          values: [matchValue],
-          destinationStepId: next,
-          displayOrder,
-          enginePriority,
-        },
-        preserved: false,
-      };
-    }
-  }
-
-  if (t.type === 'matchAny' && Array.isArray(t.value)) {
-    return {
-      response: {
-        uiId,
-        kind: 'anyOf',
-        values: t.value.map(v => String(v)),
-        destinationStepId: next,
-        displayOrder,
-        enginePriority,
-      },
-      preserved: false,
-    };
-  }
-
-  if (t.type === 'default' || (t as FlowTransition & { default?: boolean }).default === true) {
-    return {
-      response: {
-        uiId,
-        kind: 'fallback',
-        values: [],
-        destinationStepId: next,
-        displayOrder,
-        enginePriority,
-      },
-      preserved: false,
-    };
-  }
-
+  const base: ResponseBase = {
+    uiId: createResponseUiId(stepInternalId, index),
+    destinationStepId: next,
+    displayOrder: index,
+    enginePriority: t.priority,
+  };
+  const build = t.type ? TRANSITION_RESPONSE[t.type] : undefined;
+  const typed = build?.(t, base) ?? null;
+  if (typed) return { response: typed, preserved: false };
+  const legacyDefault = (t as FlowTransition & { default?: boolean }).default === true;
+  if (legacyDefault) return { response: TRANSITION_RESPONSE.default(t, base), preserved: false };
   return { response: null, preserved: true };
 }
 
@@ -110,13 +87,7 @@ function nodeToStep(node: FlowNode, nodeIndex: number): ConversationStep {
     preservedTransitions: preserved.length ? preserved : undefined,
   };
 
-  if (node.type === 'redirect' && node.nextNode) {
-    meta.parallelNextNode = node.nextNode;
-  } else if (node.type === 'message' && node.nextNode && !hasTransitions) {
-    meta.messageAutoAdvanceNextNode = node.nextNode;
-  } else if (node.nextNode && hasTransitions) {
-    meta.parallelNextNode = node.nextNode;
-  }
+  applyNodeLink(meta, node, hasTransitions);
 
   return {
     uiId: node.id,
@@ -156,20 +127,43 @@ function sortResponsesForSerialize(responses: ConversationResponse[]): Conversat
   });
 }
 
+type LinkMode = 'parallel' | 'auto' | 'none';
+
+const NODE_LINK: Record<string, (hasTransitions: boolean) => LinkMode> = {
+  redirect: () => 'parallel',
+  message: (hasTransitions) => (hasTransitions ? 'parallel' : 'auto'),
+};
+
+function applyNodeLink(
+  meta: ConversationStep['metadata'],
+  node: FlowNode,
+  hasTransitions: boolean,
+) {
+  if (!node.nextNode) return;
+  const specific = NODE_LINK[node.type];
+  const mode = specific ? specific(hasTransitions) : (hasTransitions ? 'parallel' : 'none');
+  if (mode === 'auto') meta.messageAutoAdvanceNextNode = node.nextNode;
+  else if (mode === 'parallel') meta.parallelNextNode = node.nextNode;
+}
+
+const RESPONSE_TRANSITION: Record<
+  ConversationResponse['kind'],
+  (r: ConversationResponse, prio: { priority?: number }) => FlowTransition
+> = {
+  exact: (r, prio) => ({ type: 'match', value: r.values[0] ?? '', nextNode: r.destinationStepId, ...prio }),
+  anyOf: (r, prio) => ({
+    type: 'matchAny',
+    value: r.values.length ? r.values : [],
+    nextNode: r.destinationStepId,
+    ...prio,
+  }),
+  fallback: (r, prio) => ({ type: 'default', nextNode: r.destinationStepId, ...prio }),
+};
+
 function responseToTransition(r: ConversationResponse): FlowTransition {
   const prio = r.enginePriority !== undefined ? { priority: r.enginePriority } : {};
-  if (r.kind === 'exact') {
-    return { type: 'match', value: r.values[0] ?? '', nextNode: r.destinationStepId, ...prio };
-  }
-  if (r.kind === 'anyOf') {
-    return {
-      type: 'matchAny',
-      value: r.values.length ? r.values : [],
-      nextNode: r.destinationStepId,
-      ...prio,
-    };
-  }
-  return { type: 'default', nextNode: r.destinationStepId, ...prio };
+  const build = RESPONSE_TRANSITION[r.kind] ?? RESPONSE_TRANSITION.fallback;
+  return build(r, prio);
 }
 
 /**
@@ -200,34 +194,43 @@ function stepToFlowNode(step: ConversationStep): FlowNode {
   }
 
   const { nodeType, messageAutoAdvanceNextNode, parallelNextNode } = step.metadata;
-
-  if (nodeType === 'redirect') {
-    const dest =
-      sorted[0]?.destinationStepId ||
-      preserved.find(t => t.nextNode)?.nextNode ||
-      parallelNextNode ||
-      messageAutoAdvanceNextNode;
-    if (dest) node.nextNode = dest;
+  const applyNext = NEXT_NODE_BY_TYPE[nodeType];
+  if (applyNext) {
+    applyNext(node, { sorted, preserved, transitions, messageAutoAdvanceNextNode, parallelNextNode });
     return node;
   }
-
-  if (nodeType === 'message') {
-    if (transitions.length === 0 && messageAutoAdvanceNextNode) {
-      node.nextNode = messageAutoAdvanceNextNode;
-    } else if (parallelNextNode) {
-      node.nextNode = parallelNextNode;
-    }
-    return node;
-  }
-
-  if (nodeType === 'capture') {
-    if (parallelNextNode) node.nextNode = parallelNextNode;
-    return node;
-  }
-
   if (parallelNextNode) node.nextNode = parallelNextNode;
   return node;
 }
+
+type NextNodeContext = {
+  sorted: ConversationResponse[];
+  preserved: FlowTransition[];
+  transitions: FlowTransition[];
+  messageAutoAdvanceNextNode?: string;
+  parallelNextNode?: string;
+};
+
+const NEXT_NODE_BY_TYPE: Record<string, (node: FlowNode, ctx: NextNodeContext) => void> = {
+  redirect(node, ctx) {
+    const dest =
+      ctx.sorted[0]?.destinationStepId ||
+      ctx.preserved.find(t => t.nextNode)?.nextNode ||
+      ctx.parallelNextNode ||
+      ctx.messageAutoAdvanceNextNode;
+    if (dest) node.nextNode = dest;
+  },
+  message(node, ctx) {
+    if (ctx.transitions.length === 0 && ctx.messageAutoAdvanceNextNode) {
+      node.nextNode = ctx.messageAutoAdvanceNextNode;
+    } else if (ctx.parallelNextNode) {
+      node.nextNode = ctx.parallelNextNode;
+    }
+  },
+  capture(node, ctx) {
+    if (ctx.parallelNextNode) node.nextNode = ctx.parallelNextNode;
+  },
+};
 
 export function conversationViewModelToFlow(
   vm: ConversationViewModel,
