@@ -31,4 +31,4 @@ export DEPLOY_ROLLBACK_CONFIRM=yes && npm run deploy:rollback
 
 ## PR
 
-Rama: `cursor/din438-safe-deploy-main`
+https://github.com/nasserElBacha2002/tea-bot/pull/10 — rama `cursor/din438-safe-deploy-main`, commit `44afe23`.
