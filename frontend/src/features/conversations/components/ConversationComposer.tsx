@@ -207,13 +207,17 @@ export const ConversationComposer: React.FC<Props> = ({
 
   const addFiles = (picked: FileList | null) => {
     const classified = classifyPickedFiles(picked);
-    setFileError(classified.error);
-    if (!classified.next.length) return;
+    if (!classified.next.length) {
+      setFileError(classified.error);
+      return;
+    }
+    let mergeError: string | null = null;
     setFiles((prev) => {
       const merged = mergeComposerFiles(prev, classified.next);
-      if (merged.error) setFileError(merged.error);
+      mergeError = merged.error;
       return merged.files;
     });
+    setFileError(mergeError ?? classified.error);
     if (inputRef.current) inputRef.current.value = '';
   };
 

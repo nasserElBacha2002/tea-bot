@@ -311,6 +311,141 @@ describe('round-trip', () => {
   });
 });
 
+describe('decision tables', () => {
+  it('trata el flag legacy default sin type como fallback y lo serializa como default', () => {
+    const original = {
+      id: 'f1',
+      name: 'Legacy',
+      version: 'draft',
+      status: 'draft',
+      entryNode: 'a',
+      fallbackNode: 'b',
+      nodes: [
+        {
+          id: 'a',
+          type: 'message',
+          message: 'Hola',
+          transitions: [{ nextNode: 'b', default: true }],
+          ui: { position: { x: 0, y: 0 } },
+        },
+        { id: 'b', type: 'end', message: 'Fin', ui: { position: { x: 1, y: 1 } } },
+      ],
+    } as Flow;
+    const vm = flowToConversationViewModel(original);
+    expect(vm.steps[0].responses.map((response) => response.kind)).toEqual(['fallback']);
+    const back = conversationViewModelToFlow(vm, original);
+    expect(back.nodes.find((node) => node.id === 'a')?.transitions).toEqual([
+      { type: 'default', nextNode: 'b' },
+    ]);
+  });
+
+  it('un match booleano se vuelve exacto con el valor en texto', () => {
+    const original = {
+      id: 'f1',
+      name: 'Bool',
+      version: 'draft',
+      status: 'draft',
+      entryNode: 'a',
+      fallbackNode: 'b',
+      nodes: [
+        {
+          id: 'a',
+          type: 'message',
+          message: '¿Seguimos?',
+          transitions: [
+            { type: 'match', value: true, nextNode: 'b' },
+            { type: 'default', nextNode: 'b' },
+          ],
+          ui: { position: { x: 0, y: 0 } },
+        },
+        { id: 'b', type: 'end', message: 'Fin', ui: { position: { x: 1, y: 1 } } },
+      ],
+    } as Flow;
+    const vm = flowToConversationViewModel(original);
+    expect(vm.steps[0].responses.find((response) => response.kind === 'exact')?.values).toEqual(['true']);
+  });
+
+  it('conserva el enlace paralelo de un mensaje que ya tiene transiciones', () => {
+    const original: Flow = {
+      id: 'f1',
+      name: 'Parallel',
+      version: 'draft',
+      status: 'draft',
+      entryNode: 'a',
+      fallbackNode: 'b',
+      nodes: [
+        {
+          id: 'a',
+          type: 'message',
+          message: 'Elegí',
+          nextNode: 'c',
+          transitions: [{ type: 'match', value: 'sí', nextNode: 'b' }],
+          ui: { position: { x: 0, y: 0 } },
+        },
+        { id: 'b', type: 'end', message: 'Sí', ui: { position: { x: 1, y: 1 } } },
+        { id: 'c', type: 'end', message: 'Sigue', ui: { position: { x: 2, y: 2 } } },
+      ],
+    };
+    const vm = flowToConversationViewModel(original);
+    expect(vm.steps[0].metadata.parallelNextNode).toBe('c');
+    expect(vm.steps[0].metadata.messageAutoAdvanceNextNode).toBeUndefined();
+    const back = conversationViewModelToFlow(vm, original);
+    expect(flowsEqualForRoundTrip(original, back)).toBe(true);
+  });
+
+  it('conserva el destino de una redirección', () => {
+    const original: Flow = {
+      id: 'f1',
+      name: 'Redirect',
+      version: 'draft',
+      status: 'draft',
+      entryNode: 'a',
+      fallbackNode: 'b',
+      nodes: [
+        {
+          id: 'a',
+          type: 'redirect',
+          nextNode: 'b',
+          ui: { position: { x: 0, y: 0 } },
+        },
+        { id: 'b', type: 'end', message: 'Fin', ui: { position: { x: 1, y: 1 } } },
+      ],
+    };
+    const vm = flowToConversationViewModel(original);
+    expect(vm.steps[0].metadata.parallelNextNode).toBe('b');
+    const back = conversationViewModelToFlow(vm, original);
+    expect(flowsEqualForRoundTrip(original, back)).toBe(true);
+  });
+
+  it('conserva el siguiente de una captura que también tiene transiciones', () => {
+    const original: Flow = {
+      id: 'f1',
+      name: 'Capture',
+      version: 'draft',
+      status: 'draft',
+      entryNode: 'a',
+      fallbackNode: 'b',
+      nodes: [
+        {
+          id: 'a',
+          type: 'capture',
+          message: 'Decime tu nombre',
+          variableName: 'nombre',
+          nextNode: 'c',
+          transitions: [{ type: 'default', nextNode: 'b' }],
+          ui: { position: { x: 0, y: 0 } },
+        },
+        { id: 'b', type: 'end', message: 'Listo', ui: { position: { x: 1, y: 1 } } },
+        { id: 'c', type: 'end', message: 'Sigue', ui: { position: { x: 2, y: 2 } } },
+      ],
+    };
+    const vm = flowToConversationViewModel(original);
+    expect(vm.steps[0].metadata.parallelNextNode).toBe('c');
+    const back = conversationViewModelToFlow(vm, original);
+    expect(flowsEqualForRoundTrip(original, back)).toBe(true);
+  });
+});
+
 describe('humanizeNodeId', () => {
   it('formats slug-like ids', () => {
     expect(humanizeNodeId('main-menu')).toBe('Main Menu');

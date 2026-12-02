@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ComposerFileItem } from './composerOutboundQueue';
-import { applyComposerSendResult, markFilesSending } from './composerOutboundQueue';
+import { INBOX_MAX_OUTBOUND_FILES } from '../utils/inboxAttachmentPayload';
+import { applyComposerSendResult, markFilesSending, mergeComposerFiles } from './composerOutboundQueue';
 
 function item(id: string, status: ComposerFileItem['status'] = 'idle'): ComposerFileItem {
   return {
@@ -31,5 +32,13 @@ describe('composerOutboundQueue', () => {
     expect(result.clearText).toBe(false);
     expect(result.files.find((row) => row.id === 'a')?.status).toBe('error');
     expect(result.files.find((row) => row.id === 'b')?.status).toBe('sending');
+  });
+
+  it('no agrega un archivo por encima del máximo y explica el corte', () => {
+    const prev = Array.from({ length: INBOX_MAX_OUTBOUND_FILES }, (_, index) => item(`f${index}`));
+    const extra = item('extra');
+    const merged = mergeComposerFiles(prev, [extra]);
+    expect(merged.files.map((row) => row.id)).toEqual(prev.map((row) => row.id));
+    expect(merged.error).toBe(`Máximo ${INBOX_MAX_OUTBOUND_FILES} archivos por envío.`);
   });
 });
