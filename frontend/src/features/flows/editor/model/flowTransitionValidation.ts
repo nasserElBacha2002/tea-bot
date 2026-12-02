@@ -3,7 +3,7 @@
  */
 
 import type { FlowTransition } from '../../types/flow.types';
-import type { ConversationValidationIssue } from './conversationValidation';
+import type { ConversationValidationIssue } from './conversationValidation.types';
 
 function describeValueType(value: unknown): string {
   if (value === null) return 'null';
