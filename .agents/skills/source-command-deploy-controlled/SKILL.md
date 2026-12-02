@@ -26,7 +26,15 @@ Execute only **authorized** steps; record evidence. No data wipe, no Twilio Cons
 
 ## Deploy
 
-Follow `docker-compose.yml`, README, and docs; run migrations before app traffic where required.
+Follow `docs/deploy-from-main.md`, `docker-compose.yml`, and README.
+
+```bash
+npm run deploy:main
+npm run deploy:main:dry-run
+DEPLOY_ROLLBACK_CONFIRM=yes npm run deploy:rollback
+```
+
+Run migrations before app traffic (`scripts/deploy/migrate.sh` in the orchestrator).
 
 ## Evidence
 
