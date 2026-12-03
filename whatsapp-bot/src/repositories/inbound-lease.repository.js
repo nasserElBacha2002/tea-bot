@@ -12,7 +12,7 @@ UPDATE dbo.provider_webhook_events
 
 class InboundLeaseRepository {
   async fenceProcessingEvent(lease, options = {}) {
-    const { transaction, query: dbQuery } = options;
+    const { transaction, query: dbQuery = defaultQuery } = options;
     const { rows } = await dbQuery(
       FENCE_SQL,
       [lease.id, lease.attempts],
