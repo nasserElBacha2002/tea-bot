@@ -102,9 +102,9 @@ test('cola durable recupera borrado físico tras reinicio de servicio', async (t
       releaseLock: async () => {},
       verifyLock: async () => true,
     });
-    assert.equal(recovery.pendingMediaDeletes.size, 0);
+    assert.equal(recovery.pendingMedia.keys.size, 0);
     await recovery._hydratePendingMediaFromStore();
-    assert.equal(recovery.pendingMediaDeletes.has(storageKey), true);
+    assert.equal(recovery.pendingMedia.keys.has(storageKey), true);
     const flush = await recovery._flushPendingMediaDeletes();
     assert.equal(flush.deleted, 1);
     const cleared = await query(

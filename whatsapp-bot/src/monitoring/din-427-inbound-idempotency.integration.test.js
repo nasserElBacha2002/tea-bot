@@ -10,7 +10,7 @@ import conversationMessageRepository from '../repositories/conversation-message.
 import messagePersistence from '../services/message-persistence.service.js';
 import sessionService from '../services/session.service.js';
 import { processCanonicalTwilioInbound } from '../services/twilio-inbound-pipeline.js';
-import { settleTwilioInbound } from '../controllers/twilio-webhook.controller.js';
+import { settleTwilioInbound } from '../services/twilio-inbound-settlement.service.js';
 import { withInboundLease } from './inbound-lease.js';
 import { acquireInboundProcessing } from './monitoring.repository.js';
 import { beginInboundEvent, finishInboundEvent, twilioTurnOutboundId } from './webhook-events.service.js';

@@ -33,12 +33,12 @@ function emptyCounters(runId, cutoff, batchSize) {
 }
 
 async function hydrateAndRetryPending(service, counters) {
-  await service._hydratePendingMediaFromStore();
-  const pendingRetry = await service._retryPendingRuntimeCleanup();
+  await service.pendingMedia.hydrate();
+  const pendingRetry = await service.runtimeCleanup.retry();
   counters.runtimeCleaned += pendingRetry.cleaned;
   counters.runtimeCleanupFailed += pendingRetry.failed;
   counters.runtimeCleanupSkipped += pendingRetry.skipped;
-  const mediaRetry = await service._retryPendingMediaDeletes();
+  const mediaRetry = await service.pendingMedia.flush();
   counters.mediaCleanupFailed += mediaRetry.failed;
 }
 
@@ -80,8 +80,8 @@ export async function runSweepAuthorized(service, { now = new Date() } = {}) {
 
     const interruptedByShutdown = isShuttingDown() || service.stopped;
     const durationMs = Date.now() - startedAt;
-    const pendingMediaStats = await service._pendingMediaCount();
-    counters.pendingRuntimeSize = service.pendingRuntimeCleanup.size;
+    const pendingMediaStats = await service.pendingMedia.count();
+    counters.pendingRuntimeSize = service.runtimeCleanup.pendingCount;
     counters.pendingMediaCount = pendingMediaStats.count;
     counters.mediaUncertain = pendingMediaStats.uncertain;
 
@@ -89,12 +89,10 @@ export async function runSweepAuthorized(service, { now = new Date() } = {}) {
       return buildInterruptedResult(counters, durationMs);
     }
 
-    const partialRuntime = counters.runtimeCleanupFailed > 0 || service.pendingRuntimeCleanup.size > 0;
+    const partialRuntime = counters.runtimeCleanupFailed > 0 || service.runtimeCleanup.pendingCount > 0;
     const partialMedia = pendingMediaStats.count > 0
       || counters.mediaCleanupFailed > 0
-      || pendingMediaStats.uncertain
-      || service.mediaQueueState.hydrateFailed
-      || service.mediaQueueState.ackFailed > 0;
+      || pendingMediaStats.uncertain;
     return buildFinishedResult(counters, durationMs, partialMedia, finishEventName(partialRuntime, partialMedia));
   } catch (error) {
     const durationMs = Date.now() - startedAt;

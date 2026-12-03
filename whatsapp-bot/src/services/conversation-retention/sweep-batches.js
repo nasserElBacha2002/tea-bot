@@ -15,9 +15,7 @@ export async function processSweepBatches(service, counters) {
     const removed = deleted.rows || [];
     counters.deliveryStatusDeleted += Number(deleted.deliveryStatusDeleted || 0);
     if (removed.length === 0) break;
-    for (const key of deleted.storageKeys || []) {
-      service.pendingMediaDeletes.add(key);
-    }
+    service.pendingMedia.enqueue(deleted.storageKeys || []);
 
     counters.conversationsFound += removed.length;
     counters.conversationsDeleted += removed.length;
@@ -28,9 +26,9 @@ export async function processSweepBatches(service, counters) {
     if (counters.lockHeld && !(await service.verifyLock(RETENTION_SWEEP_LOCK_RESOURCE))) {
       throw new Error('distributed_lock_lost');
     }
-    const mediaFlush = await service._flushPendingMediaDeletes();
+    const mediaFlush = await service.pendingMedia.flush();
     counters.mediaCleanupFailed += mediaFlush.failed;
-    const cleanup = await service._cleanupRuntimeSessions(removed);
+    const cleanup = await service.runtimeCleanup.cleanup(removed);
     counters.runtimeCleaned += cleanup.cleaned;
     counters.runtimeCleanupFailed += cleanup.failed;
     counters.runtimeCleanupSkipped += cleanup.skipped;

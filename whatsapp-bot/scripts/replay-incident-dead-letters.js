@@ -8,7 +8,7 @@
 import { pathToFileURL } from 'node:url';
 import '../src/config.js';
 import { query } from '../src/db/index.js';
-import { settleTwilioInbound } from '../src/controllers/twilio-webhook.controller.js';
+import { settleTwilioInbound } from '../src/services/twilio-inbound-settlement.service.js';
 import { requeueDeadLetter } from '../src/monitoring/webhook-events.service.js';
 import conversationMessageRepository from '../src/repositories/conversation-message.repository.js';
 import {

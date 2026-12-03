@@ -1,7 +1,7 @@
 import conversationRepository from '../repositories/conversation.repository.js';
 import conversationMessageRepository from '../repositories/conversation-message.repository.js';
 import attachmentRepository from '../repositories/conversation-message-attachment.repository.js';
-import twilioWhatsAppService from './twilio-whatsapp.service.js';
+import twilioWhatsAppService from '../composition/twilio-whatsapp.js';
 import { withTransaction } from '../db/index.js';
 import conversationOperationRequestRepository from '../repositories/conversation-operation-request.repository.js';
 import { agentsMatch } from '../utils/agent-identity.js';

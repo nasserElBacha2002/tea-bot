@@ -4,7 +4,7 @@ import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import twilio from 'twilio';
 import { config, resolveTwilioSignatureMode } from '../config.js';
-import { settleTwilioInbound } from '../controllers/twilio-webhook.controller.js';
+import { settleTwilioInbound } from '../services/twilio-inbound-settlement.service.js';
 import monitoringService from '../monitoring/monitoring.service.js';
 import twilioWebhookRouter from '../routes/twilio-webhook.routes.js';
 import {
@@ -145,7 +145,7 @@ describe('TB-005 firma inbound de Twilio', { concurrency: 1 }, () => {
     const inbound = routes.find((route) => route.path === '/:flowId');
     const status = routes.find((route) => route.path === '/:flowId/status');
     assert.deepEqual(inbound.handlers, ['verifyTwilioInboundSignature', 'receiveTwilioMessage']);
-    assert.deepEqual(status.handlers, ['verifyTwilioSignature', 'receiveTwilioStatus']);
+    assert.deepEqual(status.handlers, ['verifyTwilioSignature', 'receiveDeliveryStatus']);
   });
 
   test('T01 firma valida en enforce entra al controlador', async (t) => {

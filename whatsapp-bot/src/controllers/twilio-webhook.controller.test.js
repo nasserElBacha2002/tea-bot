@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import { config } from '../config.js';
-import { settleTwilioInbound } from './twilio-webhook.controller.js';
+import { settleTwilioInbound } from '../services/twilio-inbound-settlement.service.js';
 import { beginInboundEvent, finishInboundEvent } from '../monitoring/webhook-events.service.js';
 import { buildTwimlMessage } from '../adapters/twilio/twilio-outbound.adapter.js';
 
@@ -374,7 +374,7 @@ test('TAKEOVER_SCHEMA_REQUIRED no queda PROCESSED ni confirma el webhook', async
 });
 
 test('el controlador no usa el dedupe local ni el flag de monitoreo', () => {
-  const source = fs.readFileSync(new URL('./twilio-webhook.controller.js', import.meta.url), 'utf8');
+  const source = fs.readFileSync(new URL('../services/twilio-inbound-settlement.service.js', import.meta.url), 'utf8');
   assert.equal(source.includes('webhookDedupe'), false);
   assert.equal(source.includes('monitoringEnabled'), false);
   assert.equal(source.includes('Twilio From'), false);

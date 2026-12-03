@@ -1,53 +1,13 @@
-import { createReadStream } from 'node:fs';
-import fs from 'node:fs';
-import {
-  absoluteStoragePath,
-  resolveInboundMediaRoot,
-  verifyInboundMediaObject,
-} from '../utils/inbound-media-storage.js';
-import { verifyOutboundMediaGrant } from '../utils/outbound-media-grant.js';
+import { openGrantedFile } from '../services/outbound-media-read.service.js';
 import { HTTP_STATUS, sendApiError } from '../utils/http-errors.js';
-import {
-  extensionForInboundMime,
-  normalizeInboundMimeType,
-  sanitizeAttachmentDisplayName,
-} from '../utils/inbound-media-policy.js';
 import { buildContentDispositionHeader } from '../utils/http-content-disposition.js';
-import { createHttpAppError, readApiErrorFields } from '../utils/http-app-error.js';
-
-function dispositionForOutboundMime(mimeType) {
-  const normalized = normalizeInboundMimeType(mimeType);
-  if (normalized === 'image/jpeg' || normalized === 'image/png') return 'inline';
-  return 'attachment';
-}
-
-function filenameForOutboundGrant(grant) {
-  const safeName = sanitizeAttachmentDisplayName(grant.originalName);
-  if (safeName) return safeName;
-  const ext = extensionForInboundMime(grant.mimeType) || '.bin';
-  return `adjunto${ext}`;
-}
 
 function applyOutboundFileHeaders(res, file) {
-  const filename = filenameForOutboundGrant(file.grant);
-  const disposition = dispositionForOutboundMime(file.grant.mimeType);
-  res.setHeader('Content-Type', file.grant.mimeType);
+  res.setHeader('Content-Type', file.mimeType);
   res.setHeader('Content-Length', String(file.byteSize));
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'private, no-store');
-  res.setHeader('Content-Disposition', buildContentDispositionHeader(disposition, filename));
-}
-
-async function openGrantedFile(token) {
-  const grant = verifyOutboundMediaGrant(token);
-  const rootDir = resolveInboundMediaRoot();
-  const readable = await verifyInboundMediaObject(rootDir, grant.storageKey).catch(() => false);
-  if (!readable) {
-    throw createHttpAppError('NOT_FOUND', 'NOT_FOUND', 404);
-  }
-  const absolutePath = absoluteStoragePath(rootDir, grant.storageKey);
-  const stat = await fs.promises.stat(absolutePath);
-  return { grant, absolutePath, byteSize: stat.size };
+  res.setHeader('Content-Disposition', buildContentDispositionHeader(file.disposition, file.filename));
 }
 
 function handleGrantError(res, error) {
@@ -66,7 +26,7 @@ function handleGrantError(res, error) {
   });
 }
 
-export async function headOutboundMediaForTwilio(req, res) {
+export async function headOutboundMedia(req, res) {
   if (req.method !== 'HEAD') {
     return sendApiError(res, {
       error: 'METHOD_NOT_ALLOWED',
@@ -83,7 +43,7 @@ export async function headOutboundMediaForTwilio(req, res) {
   }
 }
 
-export async function streamOutboundMediaForTwilio(req, res) {
+export async function streamOutboundMedia(req, res) {
   if (req.method !== 'GET') {
     return sendApiError(res, {
       error: 'METHOD_NOT_ALLOWED',
@@ -94,7 +54,7 @@ export async function streamOutboundMediaForTwilio(req, res) {
   try {
     const file = await openGrantedFile(req.params.token);
     applyOutboundFileHeaders(res, file);
-    const stream = createReadStream(file.absolutePath);
+    const stream = file.openStream();
     stream.on('error', () => {
       if (!res.headersSent) {
         sendApiError(res, {

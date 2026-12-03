@@ -1,12 +1,12 @@
 import monitoringService from '../monitoring/monitoring.service.js';
-import { getWhatsAppCostAudit } from '../monitoring/whatsapp-cost-audit.service.js';
+import {
+  loadWhatsAppBillingCsv,
+  loadWhatsAppBillingDashboard,
+  loadWhatsAppCostAudit,
+} from '../monitoring/monitoring-billing-reports.service.js';
 import { parseWhatsAppCostAuditQuery } from '../monitoring/whatsapp-cost-audit-query.js';
 import { parseMonitoringMetricsQuery } from '../monitoring/monitoring-metrics-query.js';
 import { resolveBillingPeriod } from '../monitoring/whatsapp-billing-query.js';
-import {
-  billingDailyToCsv,
-  getWhatsAppBillingDashboard,
-} from '../monitoring/whatsapp-billing-dashboard.service.js';
 import {
   getConversationsMetrics,
   getDailyMetrics,
@@ -74,12 +74,7 @@ export function whatsappCostAudit(req, res) {
   if (!parsed.ok) {
     return badRequest(res, parsed.errors);
   }
-  return handle(res, () => getWhatsAppCostAudit({
-    days: parsed.days,
-    asOf: parsed.asOf,
-    fetchUsage: parsed.fetchUsage,
-    effectiveWindow: parsed.window,
-  }));
+  return handle(res, () => loadWhatsAppCostAudit(parsed));
 }
 
 function metricsQuery(req) {
@@ -123,28 +118,14 @@ export function operationalSummary(req, res) {
 export function billingDashboard(req, res) {
   const parsed = resolveBillingPeriod(req.query || {});
   if (!parsed.ok) return badRequest(res, parsed.errors);
-  return handle(res, () => getWhatsAppBillingDashboard({
-    days: parsed.days,
-    asOf: parsed.asOf,
-    period: parsed.period,
-    fetchUsage: parsed.fetchUsage,
-    persistAggregates: parsed.persistAggregates === true,
-    effectiveWindow: parsed.window,
-  }));
+  return handle(res, () => loadWhatsAppBillingDashboard(parsed));
 }
 
 export async function billingDashboardCsv(req, res) {
   const parsed = resolveBillingPeriod(req.query || {});
   if (!parsed.ok) return badRequest(res, parsed.errors);
   try {
-    const dashboard = await getWhatsAppBillingDashboard({
-      days: parsed.days,
-      asOf: parsed.asOf,
-      period: parsed.period,
-      fetchUsage: false,
-      effectiveWindow: parsed.window,
-    });
-    const csv = billingDailyToCsv(dashboard.table?.daily || []);
+    const csv = await loadWhatsAppBillingCsv(parsed);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="monitoring-billing-daily.csv"');
     return res.status(200).send(csv);

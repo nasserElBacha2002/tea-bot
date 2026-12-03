@@ -2,6 +2,7 @@ import { config } from '../config.js';
 import { isConversationDbEnabled } from '../db/index.js';
 import attachmentRepository from '../repositories/conversation-message-attachment.repository.js';
 import inboundMediaService from './inbound-media.service.js';
+import { recoverAttachmentCommits } from './inbound-attachment-commit.service.js';
 import { publishInboundAttachmentMessageUpdate } from './conversation-message-attachments-notify.service.js';
 
 class InboundMediaFetchService {
@@ -16,7 +17,7 @@ class InboundMediaFetchService {
   }
 
   start() {
-    if (!this.isEnabled()) return;
+    if (!isConversationDbEnabled()) return;
     if (this.timer) return;
     const intervalMs = Number(config.inboundMediaSweepIntervalSeconds) * 1000;
     void this.runOnce();
@@ -58,11 +59,15 @@ class InboundMediaFetchService {
   }
 
   async runOnce() {
-    if (!this.isEnabled()) return { processed: 0, skipped: true };
+    if (!isConversationDbEnabled()) return { processed: 0, skipped: true };
     if (this.running) return { processed: 0, skipped: true };
     this.running = true;
     let processed = 0;
     try {
+      await recoverAttachmentCommits().catch((error) => {
+        console.warn('[inbound-media] attachment journal unavailable:', error.message);
+      });
+      if (!this.isEnabled()) return { processed: 0, skipped: true };
       await attachmentRepository.resetStuckDownloading(config.inboundMediaStuckDownloadingSeconds);
       const batch = await attachmentRepository.listRetryableBatch(
         config.inboundMediaSweepBatchSize,

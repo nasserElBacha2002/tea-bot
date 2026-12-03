@@ -20,11 +20,11 @@ export function absoluteStoragePath(rootDir, storageKey) {
   return path.join(rootDir, rel);
 }
 
-export async function writeInboundMediaObject(rootDir, storageKey, buffer) {
+export async function writeInboundMediaObject(rootDir, storageKey, buffer, { stagingPath = null } = {}) {
   const absolute = absoluteStoragePath(rootDir, storageKey);
-  const part = `${absolute}.part`;
+  const part = stagingPath || `${absolute}.part`;
   await fs.mkdir(path.dirname(absolute), { recursive: true });
-  await fs.writeFile(part, buffer, { mode: 0o600 });
+  await fs.writeFile(part, buffer, { mode: 0o600, flag: stagingPath ? 'r+' : 'w' });
   await fs.rename(part, absolute);
   const stat = await fs.stat(absolute);
   if (!stat.isFile() || stat.size !== buffer.length) {

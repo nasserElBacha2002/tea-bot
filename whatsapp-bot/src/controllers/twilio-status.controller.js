@@ -1,11 +1,6 @@
-import { buildEmptyTwimlResponse } from '../adapters/twilio/twilio-outbound.adapter.js';
-import monitoringService from '../monitoring/monitoring.service.js';
+import { acknowledgeDeliveryStatus } from '../monitoring/delivery-status.service.js';
 
-export async function receiveTwilioStatus(req, res) {
-  try {
-    await monitoringService.recordDeliveryStatus(req.body || {});
-  } catch (error) {
-    console.error(`[Monitoring] delivery status failed: ${error.message}`);
-  }
-  return res.status(200).type('text/xml').send(buildEmptyTwimlResponse());
+export async function receiveDeliveryStatus(req, res) {
+  const xml = await acknowledgeDeliveryStatus(req.body || {});
+  return res.status(200).type('text/xml').send(xml);
 }

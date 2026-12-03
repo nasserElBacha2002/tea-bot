@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import twilioWhatsAppService from '../composition/twilio-whatsapp.js';
 import {
   TwilioWhatsAppService,
   toTwilioWhatsAppAddress,
@@ -19,9 +20,8 @@ test('assertConfigured falla sin variables Twilio', () => {
   delete process.env.TWILIO_AUTH_TOKEN;
   delete process.env.TWILIO_WHATSAPP_FROM;
 
-  const service = new TwilioWhatsAppService();
   assert.throws(
-    () => service.assertConfigured(),
+    () => twilioWhatsAppService.assertConfigured(),
     (err) => err.code === 'TWILIO_NOT_CONFIGURED',
   );
 
@@ -31,12 +31,36 @@ test('assertConfigured falla sin variables Twilio', () => {
 });
 
 test('sendWhatsAppMessage exige body o mediaUrl', async () => {
-  process.env.TWILIO_ACCOUNT_SID = 'ACtest';
-  process.env.TWILIO_AUTH_TOKEN = 'token';
-  process.env.TWILIO_WHATSAPP_FROM = 'whatsapp:+14155238886';
-  const service = new TwilioWhatsAppService();
+  const service = new TwilioWhatsAppService({
+    missingConfiguration: () => [],
+    send: async () => assert.fail('empty message reached the transport'),
+  });
   await assert.rejects(
     () => service.sendWhatsAppMessage({ to: '+5491155551234', body: '', mediaUrl: null }),
     (err) => err.code === 'TWILIO_EMPTY_PAYLOAD',
   );
+});
+
+
+test('sendWhatsAppMessage entrega al transporte el destino y contenido normalizados', async () => {
+  const calls = [];
+  const service = new TwilioWhatsAppService({
+    missingConfiguration: () => [],
+    async send(message) {
+      calls.push(message);
+      return { sid: 'SM-local' };
+    },
+  });
+
+  const result = await service.sendWhatsAppMessage({
+    to: '+5491155551234',
+    body: '  Texto  ',
+    mediaUrl: ' https://bot.example/attachment ',
+  });
+  assert.deepEqual(result, { sid: 'SM-local' });
+  assert.deepEqual(calls, [{
+    to: 'whatsapp:+5491155551234',
+    body: 'Texto',
+    mediaUrl: 'https://bot.example/attachment',
+  }]);
 });

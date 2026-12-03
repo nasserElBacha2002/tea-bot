@@ -1,4 +1,4 @@
-import { google } from 'googleapis';
+import sheetValues from '../adapters/google-sheets-values.adapter.js';
 import { config } from '../config.js';
 import { sanitizeSheetRow } from '../utils/sheet-value-sanitizer.js';
 
@@ -13,10 +13,10 @@ export function columnToLetter(index) {
   return label;
 }
 
-class GoogleSheetsService {
-  constructor() {
-    this.sheetsClient = null;
-    this.headersCheckedTabs = new Set();
+export class GoogleSheetsService {
+  /** @param {typeof sheetValues} [values] */
+  constructor(values = sheetValues) {
+    this.values = values;
   }
 
   isEnabled() {
@@ -48,31 +48,11 @@ class GoogleSheetsService {
       .map((key) => mapping[key] || key);
   }
 
-  async _getClient() {
-    if (this.sheetsClient) return this.sheetsClient;
-    const auth = new google.auth.JWT({
-      email: config.googleServiceAccountEmail,
-      key: String(config.googlePrivateKey || '').replace(/\\n/g, '\n'),
-      scopes: ['https://www.googleapis.com/auth/spreadsheets'],
-    });
-    this.sheetsClient = google.sheets({ version: 'v4', auth });
-    return this.sheetsClient;
-  }
-
-  _tabKey(tabName) {
-    return String(tabName || '').trim().toLowerCase();
-  }
-
   async readTabValues(tabName) {
     if (!this.hasRequiredConfig()) return [];
     const targetTab = String(tabName || config.googleSheetsTabName || '').trim();
     if (!targetTab) return [];
-    const sheets = await this._getClient();
-    const current = await sheets.spreadsheets.values.get({
-      spreadsheetId: config.googleSheetsSpreadsheetId,
-      range: `${targetTab}!A:Z`,
-    });
-    return Array.isArray(current.data?.values) ? current.data.values : [];
+    return this.values.read(`${targetTab}!A:Z`);
   }
 
   /**
@@ -85,40 +65,19 @@ class GoogleSheetsService {
       return { headers: expectedHeaders, emailColumnIndex: -1 };
     }
 
-    const sheets = await this._getClient();
     const values = await this.readTabValues(targetTab);
-    const existing = Array.isArray(values[0]) ? [...values[0]] : [];
-    let merged = existing.length > 0 ? [...existing] : [...expectedHeaders];
-
-    if (existing.length === 0) {
-      await sheets.spreadsheets.values.update({
-        spreadsheetId: config.googleSheetsSpreadsheetId,
-        range: `${targetTab}!A1`,
-        valueInputOption: 'RAW',
-        requestBody: { values: [merged] },
-      });
-    } else {
-      let added = false;
-      for (const header of expectedHeaders) {
-        if (!merged.includes(header)) {
-          merged.push(header);
-          added = true;
-        }
-      }
-      if (added) {
-        const endCol = columnToLetter(merged.length - 1);
-        await sheets.spreadsheets.values.update({
-          spreadsheetId: config.googleSheetsSpreadsheetId,
-          range: `${targetTab}!A1:${endCol}1`,
-          valueInputOption: 'RAW',
-          requestBody: { values: [merged] },
-        });
-      }
+    const existing = Array.isArray(values[0]) ? values[0] : [];
+    const headers = existing.length ? [...existing] : [...expectedHeaders];
+    for (const header of expectedHeaders) {
+      if (!headers.includes(header)) headers.push(header);
     }
-
-    this.headersCheckedTabs.add(this._tabKey(targetTab));
-    const emailColumnIndex = merged.indexOf('Email');
-    return { headers: merged, emailColumnIndex };
+    if (existing.length === 0) {
+      await this.values.update(`${targetTab}!A1`, [headers]);
+    } else if (headers.length > existing.length) {
+      const endCol = columnToLetter(headers.length - 1);
+      await this.values.update(`${targetTab}!A1:${endCol}1`, [headers]);
+    }
+    return { headers, emailColumnIndex: headers.indexOf('Email') };
   }
 
   async ensureHeaders(tabName, headers) {
@@ -132,14 +91,8 @@ class GoogleSheetsService {
     }
     const targetTab = String(tabName || config.googleSheetsTabName || '').trim();
     if (!targetTab) return { skipped: true, reason: 'missing_tab_name' };
-    const sheets = await this._getClient();
-    const safeValue = sanitizeSheetRow([value])[0];
-    await sheets.spreadsheets.values.update({
-      spreadsheetId: config.googleSheetsSpreadsheetId,
-      range: `${targetTab}!${a1Range}`,
-      valueInputOption: 'RAW',
-      requestBody: { values: [[safeValue]] },
-    });
+    const [safeValue] = sanitizeSheetRow([value]);
+    await this.values.update(`${targetTab}!${a1Range}`, [[safeValue]]);
     return { skipped: false, updated: true };
   }
 
@@ -150,17 +103,9 @@ class GoogleSheetsService {
     }
     const targetTab = String(tabName || config.googleSheetsTabName || '').trim();
     if (!targetTab) return { skipped: true, reason: 'missing_tab_name' };
-    const sheets = await this._getClient();
     await this.ensureHeaderColumns(targetTab, headers);
-    const response = await sheets.spreadsheets.values.append({
-      spreadsheetId: config.googleSheetsSpreadsheetId,
-      range: `${targetTab}!A:Z`,
-      valueInputOption: 'RAW',
-      requestBody: {
-        values: [sanitizeSheetRow(rowValues)],
-      },
-    });
-    return { skipped: false, updatedRange: response.data?.updates?.updatedRange || `${targetTab}!A:Z` };
+    const updatedRange = await this.values.append(`${targetTab}!A:Z`, [sanitizeSheetRow(rowValues)]);
+    return { skipped: false, updatedRange };
   }
 
   async appendConversationRow(rowValues, options = {}) {
@@ -178,13 +123,7 @@ class GoogleSheetsService {
     }
     const targetTab = String(tabName || config.googleSheetsTabName || '').trim();
     if (!targetTab) return { skipped: true, reason: 'missing_tab_name' };
-    const sheets = await this._getClient();
-    await sheets.spreadsheets.values.update({
-      spreadsheetId: config.googleSheetsSpreadsheetId,
-      range: `${targetTab}!${a1Range}`,
-      valueInputOption: 'RAW',
-      requestBody: { values: [sanitizeSheetRow(rowValues)] },
-    });
+    await this.values.update(`${targetTab}!${a1Range}`, [sanitizeSheetRow(rowValues)]);
     return { skipped: false, updated: true };
   }
 
@@ -215,14 +154,7 @@ class GoogleSheetsService {
     if (data.length === 0) {
       return { skipped: true, reason: 'no_managed_cells' };
     }
-    const sheets = await this._getClient();
-    await sheets.spreadsheets.values.batchUpdate({
-      spreadsheetId: config.googleSheetsSpreadsheetId,
-      requestBody: {
-        valueInputOption: 'RAW',
-        data,
-      },
-    });
+    await this.values.batchUpdate(data);
     return { skipped: false, updated: true, cells: data.length };
   }
 }

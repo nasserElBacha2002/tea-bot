@@ -226,12 +226,12 @@ test('resetSession fallido no reporta cleanup completo y reintenta', async () =>
     assert.equal(first.conversationsDeleted, 1);
     assert.equal(first.runtimeCleanupFailed, 1);
     assert.equal(first.runtimeCleaned, 0);
-    assert.equal(service.pendingRuntimeCleanup.has('c-fail'), true);
+    assert.equal(service.runtimeCleanup.pending.has('c-fail'), true);
 
     const second = await service.runSweep();
     assert.equal(second.runtimeCleaned >= 1, true);
     assert.equal(second.runtimeCleanupFailed, 0);
-    assert.equal(service.pendingRuntimeCleanup.has('c-fail'), false);
+    assert.equal(service.runtimeCleanup.pending.has('c-fail'), false);
     assert.equal(calls.reset >= 2, true);
   });
 });
@@ -374,5 +374,30 @@ test('limpia runtime solo si la sesión coincide con la conversación eliminada'
     assert.equal(result.runtimeCleanupSkipped, 1);
     assert.equal(calls.reset, 0);
     assert.ok(sessionService.sessions['wa:user-1']);
+  });
+});
+
+
+test('un barrido posterior recupera el estado exitoso después de confirmar el ACK', async (t) => {
+  await withRetentionConfig({}, async () => {
+    const { service } = createHarness();
+    const pending = new Set(['aa1234.pdf']);
+    let attempts = 0;
+    service.pendingMedia.listPendingStorageDeletes = async () => [...pending];
+    service.pendingMedia.countPendingStorageDeletes = async () => pending.size;
+    service.pendingMedia.ackPendingStorageDelete = async (key) => {
+      if (++attempts === 1) throw new Error('temporary ACK failure');
+      pending.delete(key);
+    };
+    const log = t.mock.method(console, 'log', () => {});
+    t.mock.method(console, 'error', () => {});
+
+    assert.equal((await service.runSweep()).mediaQueueUncertain, true);
+    assert.equal((await service.runSweep()).mediaQueueUncertain, false);
+    assert.equal(pending.size, 0);
+    const finishEvents = log.mock.calls
+      .map(({ arguments: [line] }) => JSON.parse(line).event)
+      .filter((event) => event.startsWith('job_finished'));
+    assert.deepEqual(finishEvents, ['job_finished_with_media_cleanup_pending', 'job_finished']);
   });
 });

@@ -9,7 +9,7 @@ import conversationService from './conversation.service.js';
 import conversationReentryService, { REENTRY_PROMPT } from './conversation-reentry.service.js';
 import humanHandoffRepository from '../repositories/human-handoff.repository.js';
 import sessionService from './session.service.js';
-import { settleTwilioInbound } from '../controllers/twilio-webhook.controller.js';
+import { settleTwilioInbound } from '../services/twilio-inbound-settlement.service.js';
 import { beginInboundEvent, finishInboundEvent } from '../monitoring/webhook-events.service.js';
 import {
   classifyReentryInput,

@@ -35,3 +35,18 @@ test('dedupeBillingFetch coalesce solicitudes concurrentes por clave', async () 
   assert.equal(a.summary.accountTotalUsd, 3);
   assert.equal(b.summary.accountTotalUsd, 3);
 });
+
+test('finalizar un fetch previo al reset no elimina su reemplazo en curso', async () => {
+  resetBillingCache();
+  const original = Promise.withResolvers();
+  const replacement = Promise.withResolvers();
+  const oldRequest = dedupeBillingFetch('balance', () => original.promise);
+  resetBillingCache();
+  const newRequest = dedupeBillingFetch('balance', () => replacement.promise);
+
+  original.resolve('old');
+  assert.equal(await oldRequest, 'old');
+  const concurrent = dedupeBillingFetch('balance', () => assert.fail('fetch duplicado'));
+  replacement.resolve('new');
+  assert.deepEqual(await Promise.all([newRequest, concurrent]), ['new', 'new']);
+});

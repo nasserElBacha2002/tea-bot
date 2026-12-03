@@ -186,6 +186,7 @@ class ConversationMessageAttachmentRepository {
       `SELECT TOP (${safeLimit}) *
        FROM dbo.conversation_message_attachments WITH (READPAST)
        WHERE status IN (N'pending', N'failed')
+         AND source_url IS NOT NULL
          AND retry_count < $1
          AND (next_retry_at IS NULL OR next_retry_at <= SYSUTCDATETIME())
        ORDER BY created_at ASC`,
@@ -198,9 +199,9 @@ class ConversationMessageAttachmentRepository {
       .filter((row) => !isPermanentInboundMediaFailure(row.failureReason));
   }
 
-  async markStored(id, patch, options = {}) {
-
-    const { transaction } = options;
+  /** @param {TransactionOptions & {expectedRetryCount: number}} options */
+  async markStored(id, patch, options) {
+    const { transaction, expectedRetryCount } = options;
     await query(
       `UPDATE dbo.conversation_message_attachments
        SET status = N'stored',
@@ -211,24 +212,29 @@ class ConversationMessageAttachmentRepository {
            failure_reason = NULL,
            next_retry_at = NULL,
            updated_at = SYSUTCDATETIME()
-       WHERE id = $1 AND status = N'downloading'`,
-      [id, patch.storageKey, patch.byteSize, patch.sha256, patch.mimeType ?? null],
+       WHERE id = $1 AND status = N'downloading' AND retry_count = $6`,
+      [id, patch.storageKey, patch.byteSize, patch.sha256, patch.mimeType ?? null, expectedRetryCount],
       { transaction },
     );
     return this.findById(id, { transaction });
   }
 
   async markFailed(id, reason, options = {}) {
-
-    const { transaction, retryAt } = options;
+    const { transaction, retryAt, expectedRetryCount, expectedStatus, expectedStorageKey } = options;
     await query(
       `UPDATE dbo.conversation_message_attachments
        SET status = N'failed',
            failure_reason = $2,
            next_retry_at = $3,
            updated_at = SYSUTCDATETIME()
-       WHERE id = $1`,
-      [id, reason?.slice(0, 128) || 'failed', retryAt],
+       WHERE id = $1
+         AND ($4 IS NULL OR retry_count = $4)
+         AND ($5 IS NULL OR status = $5)
+         AND ($6 IS NULL OR storage_key = $6)`,
+      [
+        id, reason?.slice(0, 128) || 'failed', retryAt,
+        expectedRetryCount ?? null, expectedStatus ?? null, expectedStorageKey ?? null,
+      ],
       { transaction },
     );
     return this.findById(id, { transaction });

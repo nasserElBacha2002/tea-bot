@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FlowEngine } from './flow-engine.service.js';
+import { compileFlow } from '../utils/compile-flow.js';
 import sessionService from './session.service.js';
+import { hydrateRuntimeSessionIfNeeded } from './conversation-session-hydration.service.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const productionPath = path.join(__dirname, '../../../main-menu.json');
@@ -118,6 +120,27 @@ test('producción v62: Menú vuelve al inicio y Atrás usa el historial', async 
   assert.equal(back.currentNodeId, 'si_pd_menu');
   const backPlain = await engine.resolveIncomingMessage(engineArgs('atras'));
   assert.equal(backPlain.currentNodeId, 'si_presenciales_tipo');
+});
+
+test('Atrás conserva dos niveles tras rehidratar la sesión persistida', async (t) => {
+  const engine = new FlowEngine();
+  t.mock.method(engine, 'getFlow', async () => ({ flow, compiled: compileFlow(flow) }));
+  const currentNodeKey = 'si_pd_direccion';
+  const historyJson = ['si_presenciales_tipo', 'si_pd_menu'];
+  await atNode(currentNodeKey, historyJson);
+  await sessionService.resetSession(USER);
+
+  await hydrateRuntimeSessionIfNeeded(USER, {
+    flowId: flow.id,
+    flowVersion: flow.version,
+    currentNodeKey,
+    historyJson,
+  }, { provider: 'twilio' }, { id: 'c-nav', currentNodeKey });
+
+  const first = await engine.resolveIncomingMessage(engineArgs('Atrás'));
+  const second = await engine.resolveIncomingMessage(engineArgs('Atrás'));
+  assert.equal(first.currentNodeId, 'si_pd_menu');
+  assert.equal(second.currentNodeId, 'si_presenciales_tipo');
 });
 
 test('producción v62: sin email, Menú abre la entrada collect_email', async () => {

@@ -1,5 +1,3 @@
-import axios from 'axios';
-import { config } from '../config.js';
 import { normalizeTwilioWhatsappNumber } from '../utils/twilio-phone.js';
 import { noteActivity } from '../monitoring/activity-store.js';
 import { createHttpAppError } from '../utils/http-app-error.js';
@@ -15,11 +13,19 @@ export function toTwilioWhatsAppAddress(phoneNumber) {
   return `whatsapp:${normalized}`;
 }
 
+/**
+ * @typedef {object} WhatsAppMessageTransport
+ * @property {() => string[]} missingConfiguration
+ * @property {(message: {to: string, body: string, mediaUrl: string}) => Promise<{sid: string | null}>} send
+ */
 export class TwilioWhatsAppService {
+  /** @param {WhatsAppMessageTransport} transport */
+  constructor(transport) {
+    this.transport = transport;
+  }
+
   assertConfigured() {
-    const missing = ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_WHATSAPP_FROM'].filter(
-      (key) => !process.env[key] || !String(process.env[key]).trim(),
-    );
+    const missing = this.transport.missingConfiguration();
     if (missing.length > 0) {
       throw createHttpAppError(
         'TWILIO_NOT_CONFIGURED',
@@ -47,27 +53,12 @@ export class TwilioWhatsAppService {
       throw createHttpAppError('TWILIO_EMPTY_PAYLOAD', 'Twilio requiere body o media', 400);
     }
 
-    const url = `https://api.twilio.com/2010-04-01/Accounts/${config.twilioAccountSid}/Messages.json`;
-    const payload = new URLSearchParams();
-    payload.append('To', toAddress);
-    payload.append('From', config.twilioWhatsappFrom);
-    if (trimmedBody) payload.append('Body', trimmedBody);
-    if (media) payload.append('MediaUrl', media);
-
     try {
-      const { data } = await axios.post(url, payload.toString(), {
-        auth: {
-          username: config.twilioAccountSid,
-          password: config.twilioAuthToken,
-        },
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        timeout: Number(process.env.TWILIO_REQUEST_TIMEOUT_MS || 15000),
-      });
+      const result = await this.transport.send({ to: toAddress, body: trimmedBody, mediaUrl: media });
       noteActivity('lastOutboundAt');
-      return { sid: data?.sid || null };
+      return result;
     } catch (error) {
-      const twilioMsg =
-        error.response?.data?.message || error.message || 'Error desconocido de Twilio';
+      const twilioMsg = error?.message || 'Error desconocido de Twilio';
       noteActivity('lastErrorAt', twilioMsg);
       console.error('[TwilioWhatsApp] send failed:', twilioMsg);
       throw createHttpAppError(
@@ -79,6 +70,3 @@ export class TwilioWhatsAppService {
     }
   }
 }
-
-const twilioWhatsAppService = new TwilioWhatsAppService();
-export default twilioWhatsAppService;

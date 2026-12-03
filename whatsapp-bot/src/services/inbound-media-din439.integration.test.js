@@ -9,8 +9,9 @@ import { config } from '../config.js';
 import { isConversationDbEnabled, pingDatabase, query } from '../db/index.js';
 import { isolatedTestDatabaseReason } from '../db/isolated-test-database.js';
 import conversationMessageRepository from '../repositories/conversation-message.repository.js';
+import conversationRepo from '../repositories/conversation.repository.js';
 import { processCanonicalTwilioInbound } from './twilio-inbound-pipeline.js';
-import { settleTwilioInbound } from '../controllers/twilio-webhook.controller.js';
+import { settleTwilioInbound } from '../services/twilio-inbound-settlement.service.js';
 import flowEngine from './flow-engine.service.js';
 import attachmentRepository from '../repositories/conversation-message-attachment.repository.js';
 import inboundMediaFetchService from './inbound-media-fetch.service.js';
@@ -257,4 +258,56 @@ test('DIN-439 webhook duplicado no duplica adjuntos', async (t) => {
     global.fetch = previousFetch;
     flowEngine.resolveIncomingMessage = previousResolve;
   }
+});
+
+test('DIN-559 SQL: un intento vencido no puede confirmar ni invalidar el adjunto vigente', async (t) => {
+  const reason = await dbUnavailable();
+  if (reason) {
+    t.skip(reason);
+    return;
+  }
+
+  const conversation = await conversationRepo.createConversation({
+    channel: 'simulator', provider: 'internal', externalUserId: `din-559-${randomUUID()}`, status: 'bot',
+  });
+  t.after(async () => {
+    await query('DELETE FROM dbo.conversation_message_attachments WHERE conversation_id = $1', [conversation.id]);
+    await query('DELETE FROM dbo.conversation_messages WHERE conversation_id = $1', [conversation.id]);
+    await query('DELETE FROM dbo.conversations WHERE id = $1', [conversation.id]);
+  });
+  const message = await conversationMessageRepository.createMessage({
+    conversationId: conversation.id, direction: 'inbound', senderType: 'user', body: '', provider: 'internal',
+  });
+  const pending = await attachmentRepository.upsertPending({
+    conversationId: conversation.id, messageId: message.id, ordinal: 0, providerMediaIndex: 0,
+  });
+  const first = await attachmentRepository.tryAcquireForDownload(pending.id, {
+    expectedStatus: 'pending', expectedRetryCount: pending.retryCount,
+  });
+  await query(
+    "UPDATE dbo.conversation_message_attachments SET status = N'pending' WHERE id = $1",
+    [pending.id],
+  );
+  const second = await attachmentRepository.tryAcquireForDownload(pending.id, {
+    expectedStatus: 'pending', expectedRetryCount: first.retryCount,
+  });
+  const patch = { byteSize: 1, sha256: '0'.repeat(64), mimeType: 'image/png' };
+
+  await attachmentRepository.markStored(pending.id, { ...patch, storageKey: 'first.png' }, {
+    expectedRetryCount: first.retryCount,
+  });
+  await attachmentRepository.markFailed(pending.id, 'store_commit_failed', {
+    expectedStatus: 'downloading', expectedRetryCount: first.retryCount,
+  });
+  const stillOwned = await attachmentRepository.findById(pending.id);
+  assert.equal(stillOwned.status, 'downloading');
+  assert.equal(stillOwned.retryCount, second.retryCount);
+  assert.equal(stillOwned.storageKey, null);
+
+  await attachmentRepository.markStored(pending.id, { ...patch, storageKey: 'second.png' }, {
+    expectedRetryCount: second.retryCount,
+  });
+  const stored = await attachmentRepository.findById(pending.id);
+  assert.equal(stored.status, 'stored');
+  assert.equal(stored.storageKey, 'second.png');
 });

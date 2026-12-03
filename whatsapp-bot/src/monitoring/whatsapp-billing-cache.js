@@ -1,3 +1,5 @@
+import { createInFlightRequests } from '../utils/in-flight-requests.js';
+
 const DEFAULT_TTL_MS = Number(process.env.TWILIO_BILLING_CACHE_MINUTES || 60) * 60 * 1000;
 const MAX_RANGE_CACHE_ENTRIES = Number(process.env.TWILIO_BILLING_CACHE_MAX_ENTRIES || 32);
 
@@ -7,7 +9,7 @@ const balanceCache = {
 };
 
 const usageByKey = new Map();
-const inFlightByKey = new Map();
+const inFlight = createInFlightRequests();
 
 function fresh(entry, ttlMs = DEFAULT_TTL_MS) {
   if (!entry?.fetchedAt) return false;
@@ -78,29 +80,12 @@ export function billingCacheMeta(cacheKey) {
 
 export function resetBillingCache() {
   usageByKey.clear();
-  inFlightByKey.clear();
+  inFlight.clear();
   balanceCache.payload = null;
   balanceCache.fetchedAt = null;
 }
 
 export async function dedupeBillingFetch(kind, fetcher, cacheKey = null) {
-  if (kind === 'balance') {
-    if (inFlightByKey.get('balance')) return inFlightByKey.get('balance');
-    const promise = Promise.resolve()
-      .then(fetcher)
-      .finally(() => {
-        inFlightByKey.delete('balance');
-      });
-    inFlightByKey.set('balance', promise);
-    return promise;
-  }
-  const key = cacheKey || buildUsageCacheKey({});
-  if (inFlightByKey.get(key)) return inFlightByKey.get(key);
-  const promise = Promise.resolve()
-    .then(fetcher)
-    .finally(() => {
-      inFlightByKey.delete(key);
-    });
-  inFlightByKey.set(key, promise);
-  return promise;
+  const key = kind === 'balance' ? 'balance' : (cacheKey || buildUsageCacheKey({}));
+  return inFlight.run(key, fetcher);
 }
