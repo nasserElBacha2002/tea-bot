@@ -35,10 +35,12 @@ export function registerAppHealthRoutes(app) {
             break;
           }
         } catch (loadError) {
+          // Continue looking for other usable published flows.
           console.warn('healthz: load flow failed', flowId, loadError?.message || loadError);
         }
       }
     } catch (listError) {
+      // Keep the liveness response available with the active-flow check left false.
       console.warn('healthz: list flows failed', listError?.message || listError);
     }
 

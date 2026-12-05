@@ -14,6 +14,7 @@ export function logRetention(event, payload = {}) {
   try {
     noteRetentionSignal(event, payload);
   } catch (error) {
-    console.error(`[Monitoring] retention signal failed: ${error.message}`);
+    // Retention telemetry is supplementary to the sweep itself.
+    console.error(`[Monitoring] retention signal failed: ${error instanceof Error ? error.message : String(error)}`);
   }
 }

@@ -65,6 +65,7 @@ class InboundMediaFetchService {
     let processed = 0;
     try {
       await recoverAttachmentCommits().catch((error) => {
+        // A failed journal recovery is retried on a later pass; existing queued attachments can still be processed.
         console.warn('[inbound-media] attachment journal unavailable:', error.message);
       });
       if (!this.isEnabled()) return { processed: 0, skipped: true };

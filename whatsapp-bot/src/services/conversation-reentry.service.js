@@ -80,6 +80,7 @@ function parseFlowDocument(snapshotJson) {
     try {
       return JSON.parse(snapshotJson);
     } catch {
+      // A malformed historical snapshot cannot be used to restore the flow.
       return null;
     }
   }
@@ -140,6 +141,7 @@ export class ConversationReentryService {
       const row = await flowDbRepository.getPublishedSnapshotByLabel(flowId, String(version));
       return parseFlowDocument(row?.snapshotJson);
     } catch (error) {
+      // Use the existing unavailable-snapshot path and record its categorized outcome.
       logReentry('reentry_historical_flow_unavailable', {
         outcome: OUTCOMES.error,
         errorCode: ERROR_CODES.historicalFlowUnavailable,

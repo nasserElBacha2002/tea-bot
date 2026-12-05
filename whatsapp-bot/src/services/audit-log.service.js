@@ -50,7 +50,8 @@ class AuditLogService {
       }
       await auditLogRepository.insert(entry);
     } catch (err) {
-      console.warn(`[AuditLog] No se pudo registrar ${action}: ${err.message}`);
+      // Best-effort audit recording must not cause the caller to repeat its primary operation.
+      console.warn(`[AuditLog] No se pudo registrar ${action}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 }

@@ -45,7 +45,8 @@ function emptyJob() {
 function persistLater(jobName, fields) {
   if (!config.monitoringEnabled || !isConversationDbEnabled()) return;
   void upsertJobStatus(jobName, fields).catch((error) => {
-    console.error(`[Monitoring] job status persist failed: ${error.message}`);
+    // Keep the in-memory job view when its asynchronous persistence fails.
+    console.error(`[Monitoring] job status persist failed: ${error instanceof Error ? error.message : String(error)}`);
   });
 }
 
@@ -69,7 +70,8 @@ function persistRetentionOwnerSnapshot(ownerRunId = null) {
   };
   void upsertJobStatusRetentionOwner('conversation_retention', fields, { ownerRunId })
     .catch((error) => {
-      console.error(`[Monitoring] retention owner persist failed: ${error.message}`);
+      // Keep the in-memory owner snapshot if its asynchronous persistence fails.
+      console.error(`[Monitoring] retention owner persist failed: ${error instanceof Error ? error.message : String(error)}`);
     });
 }
 
@@ -79,7 +81,8 @@ function persistRetentionSkipOnly() {
     lastAttemptAt: retentionMemory.lastAttemptAt,
     lastSkipReason: retentionMemory.lastSkipReason,
   }).catch((error) => {
-    console.error(`[Monitoring] retention skip persist failed: ${error.message}`);
+    // Keep the in-memory skip details if the optional persistence fails.
+    console.error(`[Monitoring] retention skip persist failed: ${error instanceof Error ? error.message : String(error)}`);
   });
 }
 
@@ -189,7 +192,8 @@ export async function hydrateJobMemory() {
     }
     if (!retentionMemory.lastSkipReason) retentionMemory.lastSkipReason = stored.lastSkipReason;
   } catch (error) {
-    console.error(`[Monitoring] job status hydrate failed: ${error.message}`);
+    // Keep current process job state if historical status cannot be loaded.
+    console.error(`[Monitoring] job status hydrate failed: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 

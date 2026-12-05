@@ -107,7 +107,8 @@ class FlowPublishDbService {
     try {
       await flowLoader.reloadFlow(flow.flowKey);
     } catch (err) {
-      console.warn(`[FlowPublish] Runtime reload falló: ${err.message}`);
+      // SQL publication has already committed; a reload failure must not prompt a duplicate publish.
+      console.warn(`[FlowPublish] Runtime reload falló: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     return { version: published, validation };

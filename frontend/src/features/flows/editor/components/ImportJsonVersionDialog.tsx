@@ -63,6 +63,7 @@ export const ImportJsonVersionDialog: React.FC<ImportJsonVersionDialogProps> = (
       setParsedFlow(parsed);
       return parsed;
     } catch {
+      // Clear the preview and show validation feedback for malformed input.
       setParsedFlow(null);
       setIsValid(false);
       setErrorMessage('El texto no es un JSON válido. Revisá comas, llaves y comillas.');

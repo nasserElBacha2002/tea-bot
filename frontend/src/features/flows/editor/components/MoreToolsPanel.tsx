@@ -67,6 +67,7 @@ export const MoreToolsPanel: React.FC<MoreToolsPanelProps> = ({
         return;
       }
     } catch (error) {
+      // The saved intro preference is optional; open the map when storage is unavailable.
       console.warn('[MoreTools] localStorage read failed', error);
     }
     setMapOpen(true);
@@ -76,6 +77,7 @@ export const MoreToolsPanel: React.FC<MoreToolsPanelProps> = ({
     try {
       localStorage.setItem(MAP_INTRO_STORAGE_KEY, '1');
     } catch (error) {
+      // Continue to the map even if the intro preference cannot be saved.
       console.warn('[MoreTools] localStorage write failed', error);
     }
     setIntroOpen(false);

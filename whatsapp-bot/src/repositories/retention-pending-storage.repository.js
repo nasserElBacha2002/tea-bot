@@ -74,6 +74,7 @@ export function isStorageKeyEligibleForDelete(storageKey) {
     const absResolved = absolute.replace(/\\/g, '/');
     return absResolved.startsWith(rootResolved);
   } catch {
+    // Fail closed on invalid storage paths so cleanup cannot delete an unverified object.
     return false;
   }
 }

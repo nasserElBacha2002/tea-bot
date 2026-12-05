@@ -91,6 +91,7 @@ export class ConversationRetentionService {
     }
     if (this.activeSweep) {
       await this.activeSweep.catch((error) => {
+        // Let shutdown continue after waiting for the active sweep to settle.
         console.warn(`[ConversationRetention] sweep rejected during stop: ${error?.message || error}`);
       });
     }

@@ -53,6 +53,7 @@ export async function findOrCreateTwilioConversation(event) {
     try {
       await sessionService.resetSession(externalUserId);
     } catch (error) {
+      // The new conversation is already persisted; publish its notification even if legacy runtime cleanup fails.
       console.warn(
         `[ConversationDB] leftover_runtime_reset_failed id=${conversation.id} error=${error instanceof Error ? error.message : String(error)}`,
       );

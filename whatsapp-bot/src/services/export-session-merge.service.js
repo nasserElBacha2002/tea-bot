@@ -85,6 +85,7 @@ export async function rehydrateExportSessionFromConversation(conversation) {
       flowVersion: base.flowVersion || conversation.currentFlowVersion || null,
     };
   } catch {
+    // The export caller can handle the absence of a rehydratable runtime session.
     return null;
   }
 }

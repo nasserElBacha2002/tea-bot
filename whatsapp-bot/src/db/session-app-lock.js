@@ -78,16 +78,12 @@ export async function tryAcquireSessionAppLock(resource, timeoutMs = 0) {
 export async function verifySessionAppLockHeld(resource) {
   if (!isConversationDbEnabled()) return true;
   if (!lockSession || heldLockResource !== resource) return false;
-  try {
-    const request = lockSession.request();
-    request.input('resource', sql.NVarChar(255), resource);
-    const result = await request.query(
-      `SELECT CASE WHEN APPLOCK_TEST(@resource, N'Exclusive', N'Session') = 1 THEN 1 ELSE 0 END AS held`,
-    );
-    return Number(result.recordset?.[0]?.held) === 1;
-  } catch {
-    return false;
-  }
+  const request = lockSession.request();
+  request.input('resource', sql.NVarChar(255), resource);
+  const result = await request.query(
+    `SELECT CASE WHEN APPLOCK_TEST(@resource, N'Exclusive', N'Session') = 1 THEN 1 ELSE 0 END AS held`,
+  );
+  return Number(result.recordset?.[0]?.held) === 1;
 }
 
 export async function releaseSessionAppLock(resource) {
@@ -102,7 +98,8 @@ export async function releaseSessionAppLock(resource) {
       `EXEC sp_releaseapplock @Resource = @resource, @LockOwner = N'Session';`,
     );
   } catch (error) {
-    console.error(`[DB] releaseSessionAppLock failed: ${error.message}`);
+    // The release is best-effort; shutdown also closes the dedicated session.
+    console.error(`[DB] releaseSessionAppLock failed: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     if (heldLockResource === resource) {
       heldLockResource = null;
@@ -122,7 +119,8 @@ export async function closeSessionAppLockPool() {
       await dedicatedPool.close();
     }
   } catch (error) {
-    console.error(`[DB] closeSessionAppLockPool failed: ${error.message}`);
+    // Allow remaining shutdown tasks to proceed if dedicated lock cleanup fails.
+    console.error(`[DB] closeSessionAppLockPool failed: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     lockSession = null;
     dedicatedPool = null;

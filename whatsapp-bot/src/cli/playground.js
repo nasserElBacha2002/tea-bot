@@ -91,6 +91,7 @@ async function main() {
       });
       console.log(`\x1b[36mBot:\x1b[0m ${result.reply}\n`);
     } catch (error) {
+      // Keep the interactive prompt open so another message can be entered.
       console.error('\x1b[31mError procesando respuesta:\x1b[0m', error.message);
     }
   }

@@ -82,6 +82,7 @@ export async function storePreparedOutboundAttachment(prepared) {
 export async function discardStoredOutboundAttachment(root, storageKey) {
   if (!storageKey) return;
   await deleteInboundMediaObject(root, storageKey).catch((error) => {
+    // Best-effort cleanup must not replace the original send outcome.
     console.warn(`[outbound-media] discard failed key=${storageKey}: ${error?.message || error}`);
   });
 }

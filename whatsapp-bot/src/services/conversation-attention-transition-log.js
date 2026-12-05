@@ -136,6 +136,7 @@ function parseLogLine(line) {
   try {
     return JSON.parse(line);
   } catch {
+    // Skip a malformed log line so valid neighboring entries can still be read.
     return null;
   }
 }

@@ -59,6 +59,7 @@ export function logPerf(eventName, data = {}, options = {}) {
     };
     console.log(`[PERF] ${JSON.stringify(payload)}`);
   } catch (error) {
+    // Performance telemetry must not interrupt the measured operation.
     console.warn(`[PERF] log failed: ${error?.message || error}`);
   }
 }

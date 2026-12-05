@@ -28,6 +28,7 @@ export function verifySignedSessionToken(token, sessionSecret) {
   try {
     data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
   } catch {
+    // Reject malformed session payloads like other invalid session tokens.
     return null;
   }
   if (!data || typeof data.u !== 'string' || typeof data.exp !== 'number') return null;

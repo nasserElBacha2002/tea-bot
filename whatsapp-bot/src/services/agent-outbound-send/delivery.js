@@ -150,6 +150,7 @@ async function finalizeSuccessfulSend(persisted, providerMessageId, attachmentRo
         error: finalizeError.message || 'finalize_failed',
       });
     } catch (markError) {
+      // Preserve the uncertain delivery outcome if its secondary status write also fails.
       console.warn(`[outbound] failed to mark uncertain: ${markError?.message || markError}`);
     }
     throw appError(

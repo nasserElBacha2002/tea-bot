@@ -27,12 +27,14 @@ export async function runGracefulShutdown(signal = 'SIGTERM') {
       try {
         await task.stopFn();
       } catch (error) {
-        console.error(`[Shutdown] task_failed name=${task.name} error=${error.message}`);
+        // Continue shutdown so independent tasks still get a chance to stop.
+        console.error(`[Shutdown] task_failed name=${task.name} error=${error instanceof Error ? error.message : String(error)}`);
       }
     }
     try {
       await releaseSessionAppLock(RETENTION_SWEEP_LOCK_RESOURCE);
     } catch (error) {
+      // Continue to close the dedicated pool if the explicit release rejects.
       console.warn(`[Shutdown] release lock failed: ${error?.message || error}`);
     }
     await closeSessionAppLockPool();

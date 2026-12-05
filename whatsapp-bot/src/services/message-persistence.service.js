@@ -25,7 +25,8 @@ async function safeRun(label, fn, { required = false } = {}) {
   try {
     return await fn();
   } catch (error) {
-    console.error(`[ConversationDB] ${label} failed:`, error.message);
+    // Only optional persistence in non-strict mode can fall back to null.
+    console.error(`[ConversationDB] ${label} failed:`, error instanceof Error ? error.message : String(error));
     if (required || process.env.CONVERSATION_DB_STRICT === '1') {
       throw error;
     }

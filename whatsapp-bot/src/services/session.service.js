@@ -72,6 +72,7 @@ class SessionService {
         bytes: this.lastPersistBytes,
       });
     } catch (error) {
+      // The session remains available in memory when its disk snapshot cannot be written.
       console.error('Error al guardar sesiones:', error.message);
     }
   }

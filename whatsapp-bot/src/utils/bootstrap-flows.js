@@ -53,6 +53,7 @@ export async function bootstrapFlows() {
 
     console.log('🏁 Bootstrap finalizado con éxito.');
   } catch (error) {
-    console.warn(`⚠️ Error durante el bootstrap de flujos: ${error.message}`);
+    // Sample flow seeding is optional; the caller can continue after a reported failure.
+    console.warn(`⚠️ Error durante el bootstrap de flujos: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
