@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import axios from 'axios';
+import { isRequestCancelled } from '../../api/requestErrors';
 import {
   fetchBillingDashboard,
   fetchConversationsMetrics,
@@ -19,10 +19,6 @@ import {
   type SheetSyncMetricsResponse,
 } from './api/monitoringApi';
 
-export function isCanceledMonitoringRequest(error: unknown) {
-  return axios.isCancel(error) || (error instanceof Error && error.name === 'CanceledError');
-}
-
 type OverviewLoadInput = {
   signal: AbortSignal;
   isCurrent: () => boolean;
@@ -39,7 +35,7 @@ export async function runOverviewLoad(input: OverviewLoadInput) {
     input.setData(overview);
     input.setOverviewError(null);
   } catch (error) {
-    if (isCanceledMonitoringRequest(error) || !input.isCurrent()) return;
+    if (isRequestCancelled(error) || !input.isCurrent()) return;
     input.setOverviewError('No se pudo cargar el resumen de salud del backend.');
   } finally {
     if (input.isCurrent()) input.setOverviewLoading(false);
@@ -75,7 +71,7 @@ export async function runOperationalLoad(input: OperationalLoadInput) {
   const apply = <T,>(idx: number, setter: (value: T) => void, label: string) => {
     const result = results[idx];
     if (result.status === 'fulfilled') setter(result.value as T);
-    else if (!isCanceledMonitoringRequest(result.reason)) errors.push(label);
+    else if (!isRequestCancelled(result.reason)) errors.push(label);
   };
   apply(0, input.setSummary, 'resumen');
   apply(1, input.setDaily, 'métricas diarias');
@@ -84,7 +80,7 @@ export async function runOperationalLoad(input: OperationalLoadInput) {
   if (results[4].status === 'fulfilled') {
     input.setSheets(results[4].value);
     input.setSheetsError(null);
-  } else if (!isCanceledMonitoringRequest(results[4].reason)) {
+  } else if (!isRequestCancelled(results[4].reason)) {
     input.setSheetsError('Integración Google Sheets no disponible.');
   }
   input.setOpsError(errors.length ? `Falló: ${errors.join(', ')}.` : null);
@@ -119,7 +115,7 @@ export async function runBillingLoad(input: BillingLoadInput) {
     input.setBillingError(null);
     input.setLastBillingRefreshAt(new Date().toISOString());
   } catch (error) {
-    if (isCanceledMonitoringRequest(error) || !input.isCurrent()) return;
+    if (isRequestCancelled(error) || !input.isCurrent()) return;
     if (error instanceof Error && error.message === 'custom_period_incomplete') return;
     input.setBillingError('No se pudo cargar el panel económico.');
   } finally {
