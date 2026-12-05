@@ -16,7 +16,7 @@ import {
   type StepPathDisplayItem,
 } from '../model/stepPathOrdering';
 
-export interface StepsIndexProps {
+interface StepsIndexProps {
   steps: ConversationStep[];
   entryStepId: string;
   activeStepId: string | null;

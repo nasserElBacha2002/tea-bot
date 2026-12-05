@@ -11,7 +11,7 @@ import {
 } from '@mui/material';
 import type { RestoreTarget } from '../state/useConversationHistory';
 
-export interface RestoreDraftDialogProps {
+interface RestoreDraftDialogProps {
   open: boolean;
   target: RestoreTarget | null;
   editorDirty: boolean;

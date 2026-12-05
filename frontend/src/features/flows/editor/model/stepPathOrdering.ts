@@ -1,6 +1,6 @@
 import type { ConversationStep } from './conversationViewModel';
 
-export type StepPathSection = 'path' | 'orphan';
+type StepPathSection = 'path' | 'orphan';
 
 export interface StepPathDisplayItem {
   step: ConversationStep;

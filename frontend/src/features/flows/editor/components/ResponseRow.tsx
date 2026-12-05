@@ -5,7 +5,7 @@ import type { ConversationResponse } from '../model/conversationViewModel';
 import type { ConversationStep } from '../model/conversationViewModel';
 import { DestinationSelector } from './DestinationSelector';
 
-export interface ResponseRowProps {
+interface ResponseRowProps {
   stepInternalId: string;
   response: ConversationResponse;
   allSteps: ConversationStep[];

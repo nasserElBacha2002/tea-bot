@@ -22,22 +22,14 @@ export function buildLikePattern(term) {
   return `%${escapeLikeLiteral(term)}%`;
 }
 
-export function normalizeSearchTerm(term) {
-  return String(term ?? '')
-    .normalize('NFKC')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .trim();
-}
-
-export const CURSOR_VERSION = 2;
-export const CURSOR_MAX_BYTES = 384;
+const CURSOR_VERSION = 2;
+const CURSOR_MAX_BYTES = 384;
 
 export function searchTermFingerprint(term) {
   return createHash('sha256').update(String(term ?? ''), 'utf8').digest('hex').slice(0, 16);
 }
 
-export const CURSOR_SCOPES = new Set(['contact', 'message_global', 'message_in_conversation']);
+const CURSOR_SCOPES = new Set(['contact', 'message_global', 'message_in_conversation']);
 
 export function validateSearchQuery(q) {
   if (q != null && typeof q !== 'string') {
@@ -51,11 +43,6 @@ export function validateSearchQuery(q) {
     return { ok: false, code: 'VALIDATION', message: 'El término de búsqueda no puede superar 128 caracteres.' };
   }
   return { ok: true, term: trimmed };
-}
-
-export function clampSearchLimit(value, { defaultLimit = 25, max = 50 } = {}) {
-  const parsed = parseSearchLimit(value, { defaultLimit, max });
-  return parsed.ok ? parsed.limit : defaultLimit;
 }
 
 export function parseSearchLimit(value, { defaultLimit = 25, max = 50 } = {}) {
@@ -75,7 +62,7 @@ export function parseSearchLimit(value, { defaultLimit = 25, max = 50 } = {}) {
   return { ok: true, limit: n };
 }
 
-export const SEARCH_GROUPS = new Set(['both', 'contacts', 'messages']);
+const SEARCH_GROUPS = new Set(['both', 'contacts', 'messages']);
 
 export function parseSearchGroups(value) {
   if (value == null || value === '') return { ok: true, groups: 'both' };
@@ -248,7 +235,7 @@ export function decodeLegacySearchCursor(raw) {
   }
 }
 
-export const VISIBLE_SENDER_TYPES = new Set(['user', 'bot', 'agent', 'system']);
+const VISIBLE_SENDER_TYPES = new Set(['user', 'bot', 'agent', 'system']);
 
 export function isVisibleSearchMessage(row) {
   const sender = String(row?.senderType ?? row?.sender_type ?? '').toLowerCase();

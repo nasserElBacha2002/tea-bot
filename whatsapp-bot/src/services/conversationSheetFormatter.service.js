@@ -109,7 +109,7 @@ function stripPhonePrefixes(phone) {
     .trim();
 }
 
-export function normalizePhoneDigits(phone) {
+function normalizePhoneDigits(phone) {
   return stripPhonePrefixes(phone).replace(/\D/g, '');
 }
 

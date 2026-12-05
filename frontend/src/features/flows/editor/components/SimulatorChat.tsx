@@ -4,7 +4,7 @@ import type { SimulatorChatMessage } from '../state/useConversationSimulator';
 import { SimulatorMessageList } from './SimulatorMessageList';
 import { SimulatorComposer } from './SimulatorComposer';
 
-export interface SimulatorChatProps {
+interface SimulatorChatProps {
   messages: SimulatorChatMessage[];
   loading?: boolean;
   started: boolean;

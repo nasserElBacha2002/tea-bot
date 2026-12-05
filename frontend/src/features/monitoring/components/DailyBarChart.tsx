@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Box, Typography } from '@mui/material';
 
-export interface DailyBarPoint {
+interface DailyBarPoint {
   label: string;
   inbound?: number;
   outbound?: number;

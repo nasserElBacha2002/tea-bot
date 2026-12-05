@@ -11,7 +11,7 @@ import {
   Typography,
 } from '@mui/material';
 
-export interface PublishConfirmDialogProps {
+interface PublishConfirmDialogProps {
   open: boolean;
   loading: boolean;
   error: string | null;

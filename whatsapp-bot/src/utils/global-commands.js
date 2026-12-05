@@ -47,7 +47,7 @@ const NORMALIZED_COMMAND_MAP = (() => {
  * @param {string} input
  * @returns {boolean}
  */
-export function isExplicitHumanRequest(input) {
+function isExplicitHumanRequest(input) {
   const key = normalizeText(input);
   if (!key) return false;
   if (NORMALIZED_COMMAND_MAP.get(key) === 'human') return true;

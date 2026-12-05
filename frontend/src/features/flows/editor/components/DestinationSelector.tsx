@@ -4,7 +4,7 @@ import type { ConversationStep } from '../model/conversationViewModel';
 
 export const CREATE_NEW_STEP_VALUE = '__CREATE_NEW_STEP__';
 
-export interface DestinationSelectorProps {
+interface DestinationSelectorProps {
   steps: ConversationStep[];
   value: string;
   currentStepId: string;

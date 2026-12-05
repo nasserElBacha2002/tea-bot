@@ -9,7 +9,7 @@ import {
   Typography,
 } from '@mui/material';
 
-export interface FlowMetadataDialogProps {
+interface FlowMetadataDialogProps {
   open: boolean;
   initialName: string;
   initialDescription: string;

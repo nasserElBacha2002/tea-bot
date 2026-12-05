@@ -2,7 +2,7 @@
  * Convierte errores del API de flujos (con ids internos de nodos) en mensajes legibles.
  */
 
-export type StepTitleLookup = { internalId: string; title: string };
+type StepTitleLookup = { internalId: string; title: string };
 
 export function extractNodeIdFromNodoError(raw: string): string | null {
   const m = /El nodo "([^"]+)"/.exec(raw);

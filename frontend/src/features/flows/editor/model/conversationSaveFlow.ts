@@ -7,7 +7,7 @@ import {
 
 export type SaveFlowPhase = 'idle' | 'validating' | 'saving';
 
-export type LocalValidationResult =
+type LocalValidationResult =
   | { ok: true }
   | { ok: false; message: string; focusStepId?: string };
 

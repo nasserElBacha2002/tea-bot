@@ -17,7 +17,7 @@ import {
 } from './model/conversationSaveFlow';
 import type { ConversationViewModel } from './model/conversationViewModel';
 
-export type EditorSnackbar = {
+type EditorSnackbar = {
   open: boolean;
   message: string;
   severity: 'success' | 'error';
