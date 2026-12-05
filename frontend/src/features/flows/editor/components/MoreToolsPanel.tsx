@@ -14,9 +14,9 @@ import { AdvancedMapIntroDialog, MAP_INTRO_STORAGE_KEY } from './AdvancedMapIntr
 import { AdvancedMapView } from './AdvancedMapView';
 import type { ConnectionRow } from '../model/connectionRows';
 
-export type MoreToolsTabValue = 'connections' | 'history' | 'map';
+type MoreToolsTabValue = 'connections' | 'history' | 'map';
 
-export interface MoreToolsPanelProps {
+interface MoreToolsPanelProps {
   flowId: string;
   viewModel: ConversationViewModel;
   draftFlow: Flow;

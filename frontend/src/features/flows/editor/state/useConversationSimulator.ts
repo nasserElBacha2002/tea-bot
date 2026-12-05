@@ -28,7 +28,7 @@ export function stableDraftSignature(flow: Flow): string {
   }
 }
 
-export interface UseConversationSimulatorParams {
+interface UseConversationSimulatorParams {
   flowId: string;
   draftFlow: Flow;
   viewModel: ConversationViewModel;

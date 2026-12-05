@@ -8,14 +8,14 @@ export type ConversationStatus =
 export type ConversationChannel = 'whatsapp' | 'simulator';
 export type ConversationProvider = 'twilio' | 'internal';
 
-export interface ConversationLastMessage {
+interface ConversationLastMessage {
   body: string;
   direction: 'inbound' | 'outbound';
   senderType: 'user' | 'bot' | 'agent' | 'system';
   createdAt: string;
 }
 
-export interface ConversationHumanHandoff {
+interface ConversationHumanHandoff {
   id: string;
   status: string;
   reason: string | null;
@@ -61,7 +61,7 @@ export interface ConversationListResponse {
   offset: number;
 }
 
-export interface ConversationSessionDetail {
+interface ConversationSessionDetail {
   id: string;
   flowId: string;
   flowVersion: string | null;
@@ -81,7 +81,7 @@ export interface ConversationDetailResponse {
   humanHandoff: ConversationHumanHandoff | null;
 }
 
-export type ConversationMessageAttachmentStatus =
+type ConversationMessageAttachmentStatus =
   | 'pending'
   | 'downloading'
   | 'stored'
@@ -98,7 +98,7 @@ export interface ConversationMessageAttachment {
 
 export type OutboundDispatchState = 'pending' | 'confirmed' | 'failed' | 'uncertain';
 
-export interface OutboundDispatch {
+interface OutboundDispatch {
   state: OutboundDispatchState;
   error?: string | null;
 }
@@ -113,7 +113,7 @@ export type WhatsappDeliveryStatus =
   | 'failed'
   | 'undelivered';
 
-export interface WhatsappDelivery {
+interface WhatsappDelivery {
   status: WhatsappDeliveryStatus;
   errorCode?: string | null;
   errorMessage?: string | null;
@@ -187,13 +187,7 @@ export interface ConversationIntraSearchResponse {
   nextCursor: string | null;
 }
 
-export interface ConversationMessageHighlight {
-  messageId: string;
-  start: number;
-  end: number;
-}
-
-export interface ConversationAttentionTransition {
+interface ConversationAttentionTransition {
   id: string;
   transitionType: string;
   createdAt: string;

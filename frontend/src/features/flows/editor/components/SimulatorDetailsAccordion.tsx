@@ -25,7 +25,7 @@ function formatCapturedValue(value: unknown): string {
   return String(value);
 }
 
-export interface SimulatorDetailsAccordionProps {
+interface SimulatorDetailsAccordionProps {
   currentStepTitle: string;
   variables: Record<string, unknown>;
 }

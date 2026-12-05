@@ -2,7 +2,7 @@ import React from 'react';
 import { Alert, List, ListItem, Typography } from '@mui/material';
 import type { PublishWarningItem } from '../model/publishWarnings';
 
-export interface PublishWarningsListProps {
+interface PublishWarningsListProps {
   blocking: PublishWarningItem[];
   nonBlocking: PublishWarningItem[];
 }

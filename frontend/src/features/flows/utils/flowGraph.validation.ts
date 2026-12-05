@@ -1,7 +1,7 @@
 import type { Flow, FlowNode } from '../types/flow.types';
 import { UI_TRANSITION_TYPE } from './flowUiLabels';
 
-export type NodeIssueSeverity = 'error' | 'warning';
+type NodeIssueSeverity = 'error' | 'warning';
 
 export interface NodeIssue {
   code: string;

@@ -13,7 +13,7 @@ import {
 import type { PublishWarningItem } from '../model/publishWarnings';
 import { PublishWarningsList } from './PublishWarningsList';
 
-export interface PublishReviewDialogProps {
+interface PublishReviewDialogProps {
   open: boolean;
   loadingBaseline: boolean;
   changeSummary: string[];

@@ -3,7 +3,7 @@ import { Button, Menu, MenuItem } from '@mui/material';
 import { Add } from '@mui/icons-material';
 import type { ConversationResponseKind } from '../model/conversationViewModel';
 
-export interface AddResponseMenuProps {
+interface AddResponseMenuProps {
   hasFallback: boolean;
   onSelect: (kind: ConversationResponseKind) => void;
 }

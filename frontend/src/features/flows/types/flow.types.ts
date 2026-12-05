@@ -55,14 +55,6 @@ export interface FlowSummary {
   updatedAt: string;
 }
 
-export interface SimulatorSession {
-  sessionId: string;
-  flowId: string;
-  currentNodeId: string;
-  reply: string;
-  variables: Record<string, unknown>;
-}
-
 export interface SimulatorAttachmentPayload {
   fileName: string;
   mimeType: string;
@@ -80,7 +72,7 @@ export interface SimulatorResponse {
   mediaOnly?: boolean;
 }
 
-export interface PublishedVersionMeta {
+interface PublishedVersionMeta {
   version: string;
   versionLabel: string;
   file: string;

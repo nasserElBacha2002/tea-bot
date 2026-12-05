@@ -3,7 +3,7 @@ import { Box, Button, IconButton, TextField, Typography } from '@mui/material';
 import AttachFileOutlinedIcon from '@mui/icons-material/AttachFileOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 
-export interface SimulatorComposerProps {
+interface SimulatorComposerProps {
   disabled?: boolean;
   sending?: boolean;
   onSend: (text: string, file?: File | null) => void;

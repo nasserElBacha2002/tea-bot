@@ -28,7 +28,7 @@ import {
 import type { MapViewStyle } from '../../utils/flowMapDisplay';
 import { MapNodeDetailPanel } from './MapNodeDetailPanel';
 
-export interface AdvancedMapViewProps {
+interface AdvancedMapViewProps {
   open: boolean;
   flow: Flow;
   focusNodeId: string | null;

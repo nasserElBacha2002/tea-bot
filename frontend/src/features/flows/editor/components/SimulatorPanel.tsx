@@ -7,7 +7,7 @@ import { useConversationSimulator } from '../state/useConversationSimulator';
 import { SimulatorChat } from './SimulatorChat';
 import { SimulatorDetailsAccordion } from './SimulatorDetailsAccordion';
 
-export interface SimulatorPanelProps {
+interface SimulatorPanelProps {
   variant: 'panel' | 'modal';
   flowId: string;
   draftFlow: Flow;

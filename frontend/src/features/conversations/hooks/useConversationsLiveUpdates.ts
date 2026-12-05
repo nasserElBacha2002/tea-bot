@@ -45,14 +45,14 @@ function backoffWithJitter(baseMs: number): number {
   return baseMs + jitter;
 }
 
-export interface ConversationLiveCallbacks {
+interface ConversationLiveCallbacks {
   onUnread?: (conversationId: string) => void;
   onNewConversation?: (conversationId: string) => void;
   onHandoffWaiting?: (conversationId: string) => void;
   onLiveEvent?: (event: ConversationLiveEvent) => void;
 }
 
-export interface UseConversationsLiveUpdatesOptions {
+interface UseConversationsLiveUpdatesOptions {
   enabled: boolean;
   selectedConversationId: string | null;
   viewerAgentId?: string | null;

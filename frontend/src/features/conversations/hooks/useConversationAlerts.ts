@@ -17,12 +17,12 @@ import {
 
 export const CONVERSATION_ALERT_THROTTLE_MS = 3_000;
 
-export interface ConversationAlertToast {
+interface ConversationAlertToast {
   id: string;
   message: string;
 }
 
-export interface UseConversationAlertsOptions {
+interface UseConversationAlertsOptions {
   enabled: boolean;
   userContext: ConversationAlertUserContext;
 }
