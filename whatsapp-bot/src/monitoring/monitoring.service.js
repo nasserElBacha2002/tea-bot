@@ -29,6 +29,14 @@ import conversationRetentionService from '../services/conversationRetention.serv
 const ACTIVITY_CACHE_MS = 30 * 1000;
 const MINUTE_MS = 60 * 1000;
 
+function formatError(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function loadOverviewIncidents(service, includeIncidents = true) {
+  return includeIncidents ? service.getIncidents() : [];
+}
+
 function emptyTwilio() {
   return {
     ok: false,
@@ -110,7 +118,7 @@ export class MonitoringService {
       await this.applyAlerts(overview);
     } catch (error) {
       // Contain failures at the timer boundary so the next monitoring tick can run.
-      console.error(`[Monitoring] tick failed: ${error instanceof Error ? error.message : String(error)}`);
+      console.error(`[Monitoring] tick failed: ${formatError(error)}`);
     } finally {
       this.running = false;
     }
@@ -159,7 +167,7 @@ export class MonitoringService {
         this.balanceView.estimatedDaysRemaining = autonomy.estimatedDaysRemaining;
       } catch (error) {
         // Keep the live balance; spend and runway estimates require historical samples.
-        console.error(`[Monitoring] balance sample failed: ${error instanceof Error ? error.message : String(error)}`);
+        console.error(`[Monitoring] balance sample failed: ${formatError(error)}`);
       }
     }
     noteMonitorJob('twilio_health', {
@@ -394,12 +402,13 @@ export class MonitoringService {
     return repository.listRecentIncidents(20);
   }
 
-  async getOverview({ includeIncidents = true } = {}) {
+  /** @param {{ includeIncidents?: boolean }} [options] */
+  async getOverview({ includeIncidents } = {}) {
     const [bot, activity, jobs, incidents] = await Promise.all([
       this.getBotHealth(),
       this.getMessageActivity(),
       this.getJobs(),
-      includeIncidents ? this.getIncidents() : [],
+      loadOverviewIncidents(this, includeIncidents),
     ]);
     const recentError = bot.operationalState === 'BACKEND_DEGRADED' && bot.database.ok && bot.flowsLoaded;
     const diagnosis = classifyIncident({
@@ -489,7 +498,7 @@ export class MonitoringService {
         });
       } catch (error) {
         // Retry on a later tick and keep processing independent alert types.
-        console.error(`[Monitoring] incident open failed: ${error instanceof Error ? error.message : String(error)}`);
+        console.error(`[Monitoring] incident open failed: ${formatError(error)}`);
       }
     }
     for (const type of clearedAlertTypes(input)) {
@@ -497,7 +506,7 @@ export class MonitoringService {
         await repository.resolveOpenIncidents(type);
       } catch (error) {
         // Retry on a later tick and keep resolving independent alert types.
-        console.error(`[Monitoring] incident resolve failed: ${error instanceof Error ? error.message : String(error)}`);
+        console.error(`[Monitoring] incident resolve failed: ${formatError(error)}`);
       }
     }
   }
