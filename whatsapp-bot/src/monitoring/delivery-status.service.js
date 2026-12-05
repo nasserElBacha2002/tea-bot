@@ -5,7 +5,8 @@ export async function acknowledgeDeliveryStatus(payload) {
   try {
     await monitoringService.recordDeliveryStatus(payload);
   } catch (error) {
-    console.error(`[Monitoring] delivery status failed: ${error.message}`);
+    // Acknowledge the callback even when optional delivery-status tracking fails.
+    console.error(`[Monitoring] delivery status failed: ${error instanceof Error ? error.message : String(error)}`);
   }
   return buildEmptyTwimlResponse();
 }

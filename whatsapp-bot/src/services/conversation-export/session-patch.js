@@ -47,8 +47,9 @@ export async function persistEpisodeClosureIfNeeded(classified, conversationId, 
       episodeEndedAt: nowIso,
     });
   } catch (closureErr) {
+    // The export is already confirmed; keep its outcome if the secondary closure write fails.
     console.warn(
-      `[ConversationExport] episode_closure_persist_failed conversationId=${conversationId}: ${closureErr.message}`,
+      `[ConversationExport] episode_closure_persist_failed conversationId=${conversationId}: ${closureErr instanceof Error ? closureErr.message : String(closureErr)}`,
     );
   }
 }

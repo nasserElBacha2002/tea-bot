@@ -28,6 +28,7 @@ export async function processCanonicalTwilioInbound(
       try {
         await sessionService.resetSession(event.userId);
       } catch (resetError) {
+        // Preserve the original lease-loss failure if the recovery reset also fails.
         console.warn(`[inbound] session reset after lease loss failed: ${resetError?.message || resetError}`);
       }
     }

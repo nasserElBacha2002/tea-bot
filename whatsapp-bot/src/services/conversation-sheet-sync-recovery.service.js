@@ -190,7 +190,8 @@ class ConversationSheetSyncRecoveryService {
     try {
       await runDueSheetSyncJobs();
     } catch (error) {
-      console.error(`[SheetSyncRecovery] timer_failed reason=${error.message}`);
+      // Keep the recovery timer alive so pending Sheets jobs can be picked up on later ticks.
+      console.error(`[SheetSyncRecovery] timer_failed reason=${error instanceof Error ? error.message : String(error)}`);
     } finally {
       this.running = false;
     }

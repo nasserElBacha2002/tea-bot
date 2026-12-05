@@ -130,14 +130,20 @@ class FlowRepository {
     try {
       const entries = await fs.readdir(PUBLISHED_DIR, { withFileTypes: true });
       return entries.filter(e => e.isDirectory()).map(e => e.name);
-    } catch {
-      return [];
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return [];
+      throw error;
     }
   }
 
   async _scanVersionJsonFiles(flowDir) {
-    const files = await fs.readdir(flowDir).catch(() => []);
-    return files.filter(f => /^v\d+\.json$/i.test(f));
+    try {
+      const files = await fs.readdir(flowDir);
+      return files.filter(f => /^v\d+\.json$/i.test(f));
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return [];
+      throw error;
+    }
   }
 
   async _buildMetadataFromDisk(flowId) {
@@ -183,8 +189,9 @@ class FlowRepository {
 
     try {
       await fs.access(dir);
-    } catch {
-      return null;
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return null;
+      throw error;
     }
 
     try {

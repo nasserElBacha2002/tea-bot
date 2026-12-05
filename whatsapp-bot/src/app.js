@@ -67,6 +67,7 @@ registerShutdownTask('http_server', () => new Promise((resolve) => {
           console.warn('⚠️ CONVERSATION_DB_ENABLED pero la base no respondió al ping.');
         }
       } catch (dbErr) {
+        // Keep the process available for diagnostics when the startup database probe fails.
         console.warn(
           `⚠️ CONVERSATION_DB_ENABLED pero falló la conexión: ${dbErr.message}`,
         );

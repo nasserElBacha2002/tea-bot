@@ -110,6 +110,7 @@ export const ConversationIntraSearchBar: React.FC<Props> = ({
         if (!append) setIndex(0);
         return data;
       } catch (error) {
+        // The active search displays its error inline; null tells the caller there is no page to consume.
         if (controller.signal.aborted) return null;
         if (searchRequestIdRef.current !== requestId) return null;
         const info = extractApiError(error);

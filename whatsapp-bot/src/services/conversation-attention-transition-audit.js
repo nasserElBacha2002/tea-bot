@@ -75,6 +75,7 @@ export async function persistAttentionTransitionAudit(body) {
       },
     });
   } catch (error) {
+    // The transition audit is best-effort and does not roll back the attention change.
     console.warn(
       `[attention-transition-audit] persist_failed reason=${error instanceof Error ? error.message : String(error)}`,
     );

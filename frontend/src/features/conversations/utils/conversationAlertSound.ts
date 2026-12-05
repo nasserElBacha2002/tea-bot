@@ -19,6 +19,7 @@ export async function unlockConversationAlertSound(): Promise<boolean> {
     try {
       await ctx.resume();
     } catch {
+      // A browser can reject audio activation; report that sound is unavailable for this attempt.
       return false;
     }
   }

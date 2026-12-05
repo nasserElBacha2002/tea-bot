@@ -29,6 +29,7 @@ export async function writeInboundMediaObject(rootDir, storageKey, buffer, { sta
   const stat = await fs.stat(absolute);
   if (!stat.isFile() || stat.size !== buffer.length) {
     await fs.unlink(absolute).catch((error) => {
+      // Report the verification failure even if best-effort removal also fails.
       console.warn(`[inbound-media] unlink after verify failed: ${error?.message || error}`);
     });
     throw new Error('store_fs_verify_failed');

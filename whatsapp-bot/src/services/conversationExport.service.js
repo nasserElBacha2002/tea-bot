@@ -39,7 +39,8 @@ class ConversationExportService {
       const channel = context.channel || 'whatsapp';
       return await conversationRepository.findByChannelAndExternalUserId(channel, userId);
     } catch (error) {
-      console.warn(`[ConversationExport] conversation_lookup_failed reason=${error.message}`);
+      // Export can still use runtime context when the optional conversation lookup fails.
+      console.warn(`[ConversationExport] conversation_lookup_failed reason=${error instanceof Error ? error.message : String(error)}`);
       return null;
     }
   }
@@ -50,6 +51,7 @@ class ConversationExportService {
     try {
       return await flowLoader.getFlow(flowId);
     } catch {
+      // Fallback classification can run without flow metadata when the loader is unavailable.
       return null;
     }
   }

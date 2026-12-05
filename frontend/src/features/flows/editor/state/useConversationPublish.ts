@@ -114,6 +114,7 @@ export function useConversationPublish({
       setStep('closed');
       return true;
     } catch (err) {
+      // Leave the dialog open with inline feedback; false reports that publication failed.
       const { message } = extractApiError(err);
       setPublishError(message || 'No se pudo poner en vivo la conversación. Intenta nuevamente.');
       return false;

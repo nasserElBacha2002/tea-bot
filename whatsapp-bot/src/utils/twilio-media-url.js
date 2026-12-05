@@ -19,6 +19,7 @@ export function isTwilioMediaUrlAllowed(raw) {
     assertTwilioMediaUrl(raw);
     return true;
   } catch {
+    // This predicate returns false when the URL fails media policy validation.
     return false;
   }
 }

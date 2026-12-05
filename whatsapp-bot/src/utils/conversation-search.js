@@ -226,6 +226,7 @@ export function decodeSearchCursor(raw, context) {
     if (Number.isNaN(Date.parse(createdAt))) return null;
     return { id, createdAt };
   } catch {
+    // Malformed cursors use the same invalid result as other validation failures.
     return null;
   }
 }
@@ -242,6 +243,7 @@ export function decodeLegacySearchCursor(raw) {
     if (createdAt != null && createdAt !== '' && Number.isNaN(Date.parse(createdAt))) return null;
     return { id, createdAt: createdAt || null };
   } catch {
+    // Malformed message cursors cannot advance pagination.
     return null;
   }
 }

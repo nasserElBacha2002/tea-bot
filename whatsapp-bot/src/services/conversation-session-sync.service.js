@@ -130,6 +130,7 @@ async function syncSessionFromFlowEngineUnlocked(conversation, dbSession, userId
     try {
       await sessionService.resetSession(userId);
     } catch (error) {
+      // The sync already failed; a secondary runtime reset failure does not change that result.
       console.warn(
         `[ConversationDB] reentry_sync_reset_failed user=${userId} error=${error instanceof Error ? error.message : String(error)}`,
       );

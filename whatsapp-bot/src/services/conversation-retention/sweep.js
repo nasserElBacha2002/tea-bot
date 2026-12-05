@@ -112,6 +112,7 @@ export async function runSweepAuthorized(service, { now = new Date() } = {}) {
       try {
         await service.releaseLock(RETENTION_SWEEP_LOCK_RESOURCE);
       } catch (releaseError) {
+        // Do not replace the sweep result or original failure with a secondary release failure.
         console.error(
           `[ConversationRetention] lock release failed: ${releaseError instanceof Error ? releaseError.message : String(releaseError)}`,
         );

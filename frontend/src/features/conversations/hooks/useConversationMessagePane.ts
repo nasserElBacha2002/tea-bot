@@ -212,6 +212,7 @@ export function useConversationMessagePane(conversationId: string | null) {
       setHasMoreBefore(Boolean(data.hasMoreBefore));
       return true;
     } catch (error) {
+      // Keep the current message window; false means the older page was not applied.
       if (controller.signal.aborted || conversationSession !== conversationSessionRef.current) return false;
       if (windowGen !== windowGenRef.current) return false;
       const info = extractApiError(error);
@@ -251,6 +252,7 @@ export function useConversationMessagePane(conversationId: string | null) {
       setHasMoreAfter(Boolean(data.hasMoreAfter));
       return true;
     } catch (error) {
+      // Keep the current message window; false means the newer page was not applied.
       if (controller.signal.aborted || conversationSession !== conversationSessionRef.current) return false;
       if (windowGen !== windowGenRef.current) return false;
       const info = extractApiError(error);

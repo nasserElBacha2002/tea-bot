@@ -65,6 +65,7 @@ function safeUrlParts(url) {
       pathname: parsed.pathname,
     };
   } catch {
+    // A malformed URL cannot be used as a signature verification candidate.
     return null;
   }
 }
