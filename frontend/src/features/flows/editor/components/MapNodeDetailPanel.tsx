@@ -17,7 +17,7 @@ import {
   prepareMessageForPreview,
 } from '../../utils/flowMapDisplay';
 
-export interface MapNodeDetailPanelProps {
+interface MapNodeDetailPanelProps {
   flow: Flow;
   nodeId: string | null;
   onClose: () => void;

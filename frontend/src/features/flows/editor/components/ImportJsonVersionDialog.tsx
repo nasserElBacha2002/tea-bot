@@ -20,7 +20,7 @@ import {
 } from '@mui/material';
 import type { Flow } from '../../types/flow.types';
 
-export interface ImportJsonVersionDialogProps {
+interface ImportJsonVersionDialogProps {
   open: boolean;
   loadingValidate: boolean;
   loadingCreate: boolean;

@@ -81,7 +81,7 @@ function remapDestinations(
   }));
 }
 
-export type ConversationEditorAction =
+type ConversationEditorAction =
   | { type: 'HYDRATE'; payload: ConversationViewModel }
   | { type: 'UPDATE_FLOW_INFO'; flowName: string; description: string }
   | { type: 'UPDATE_STEP_TITLE'; stepId: string; title: string }

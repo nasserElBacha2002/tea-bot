@@ -15,7 +15,7 @@ export function resolveInitialNodeId(flow, hasStoredEmail) {
   return flow.entryNode || COLLECT_EMAIL_NODE_ID;
 }
 
-export function invalidEmailReply(collectEmailNode) {
+function invalidEmailReply(collectEmailNode) {
   const fromMeta = collectEmailNode?.metadata?.invalidEmailMessage;
   if (typeof fromMeta === 'string' && fromMeta.trim()) return fromMeta.trim();
   return DEFAULT_INVALID_EMAIL_REPLY;

@@ -3,7 +3,7 @@ import { Box, Typography } from '@mui/material';
 import type { SimulatorChatMessage } from '../state/useConversationSimulator';
 import { MessageInboundAttachments } from '../../../conversations/components/MessageInboundAttachments';
 import type { ConversationMessage } from '../../../conversations/types/conversation.types';
-export interface SimulatorMessageListProps {
+interface SimulatorMessageListProps {
   messages: SimulatorChatMessage[];
   emptyHint?: string;
   showEmptyHint?: boolean;

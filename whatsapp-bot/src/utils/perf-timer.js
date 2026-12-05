@@ -26,14 +26,14 @@ export function roundMs(value) {
   return Number(value.toFixed(3));
 }
 
-export function shouldSample() {
+function shouldSample() {
   const rate = Math.min(1, Math.max(0, parseNumber(process.env.PERF_LOG_SAMPLE_RATE, 1)));
   if (rate <= 0) return false;
   if (rate >= 1) return true;
   return Math.random() <= rate;
 }
 
-export function getSlowThresholdMs() {
+function getSlowThresholdMs() {
   return Math.max(1, parseNumber(process.env.PERF_LOG_SLOW_MS, 500));
 }
 

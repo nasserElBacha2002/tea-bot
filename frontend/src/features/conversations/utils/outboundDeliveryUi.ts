@@ -4,7 +4,7 @@ import type {
   WhatsappDeliveryStatus,
 } from '../types/conversation.types';
 
-export type OutboundDeliveryVisual =
+type OutboundDeliveryVisual =
   | 'pending'
   | 'sent'
   | 'delivered'
@@ -13,7 +13,7 @@ export type OutboundDeliveryVisual =
   | 'uncertain'
   | 'none';
 
-export interface OutboundDeliveryUi {
+interface OutboundDeliveryUi {
   visual: OutboundDeliveryVisual;
   errorMessage?: string | null;
 }

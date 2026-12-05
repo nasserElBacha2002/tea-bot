@@ -10,7 +10,7 @@ import {
 
 export const MAP_INTRO_STORAGE_KEY = 'tea-conversation-map-intro-seen';
 
-export interface AdvancedMapIntroDialogProps {
+interface AdvancedMapIntroDialogProps {
   open: boolean;
   onCancel: () => void;
   onContinue: () => void;

@@ -25,7 +25,7 @@ export const NODE_TYPE_BG: Record<string, string> = {
   end: '#fef2f2',
 };
 
-export interface FlowToGraphOptions {
+interface FlowToGraphOptions {
   selectedEdgeId?: string | null;
   simulatorNodeId?: string | null;
   /** Agrupa etiquetas paralelas (mapa legible). */

@@ -12,7 +12,7 @@ import { validateConversationViewModel } from '../model/conversationValidation';
 import { shouldApplyServerHydration } from './conversationHydrationPolicy';
 import { conversationEditorReducer, newInternalStepId } from './conversationEditorReducer';
 
-export interface UseConversationEditorOptions {
+interface UseConversationEditorOptions {
   /** View-model derivado del servidor (React Query); puede cambiar de referencia en cada refetch. */
   serverViewModel: ConversationViewModel | null;
   remoteFlowId: string;

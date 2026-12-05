@@ -13,7 +13,7 @@ import type { PublishWarningItem } from '../model/publishWarnings';
 
 export const RISKY_PUBLISH_CONFIRM_TEXT = 'PUBLICAR';
 
-export interface RiskyPublishDialogProps {
+interface RiskyPublishDialogProps {
   open: boolean;
   loading: boolean;
   error: string | null;

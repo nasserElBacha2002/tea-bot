@@ -15,7 +15,7 @@ import { useConversationHistory } from '../state/useConversationHistory';
 import { RestoreDraftDialog } from './RestoreDraftDialog';
 import { ImportJsonVersionDialog } from './ImportJsonVersionDialog';
 
-export interface HistoryTimelineProps {
+interface HistoryTimelineProps {
   flowId: string;
   editorDirty: boolean;
   onRestoreSuccess: () => void | Promise<void>;

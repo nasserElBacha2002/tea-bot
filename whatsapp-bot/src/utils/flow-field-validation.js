@@ -36,33 +36,3 @@ export function describeValueType(value) {
   if (Array.isArray(value)) return 'array';
   return typeof value;
 }
-
-/**
- * @param {unknown} value
- * @param {object} ctx
- */
-export function assertStringField(value, ctx) {
-  if (typeof value === 'string') return value;
-  throw new FlowFieldValidationError({ ...ctx, expectedType: 'string', value });
-}
-
-/**
- * @param {unknown} value
- * @param {object} ctx
- */
-export function assertStringArrayField(value, ctx) {
-  if (!Array.isArray(value)) {
-    throw new FlowFieldValidationError({ ...ctx, expectedType: 'array of strings', value });
-  }
-  value.forEach((item, index) => {
-    if (typeof item !== 'string') {
-      throw new FlowFieldValidationError({
-        ...ctx,
-        path: `${ctx.path}[${index}]`,
-        expectedType: 'string',
-        value: item,
-      });
-    }
-  });
-  return value;
-}

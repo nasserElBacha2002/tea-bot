@@ -52,7 +52,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   FLOW_TRANSITION_NOT_FOUND: 'Transición no encontrada.',
 };
 
-export interface FlowValidationErrorDetail {
+interface FlowValidationErrorDetail {
   code: string;
   message: string;
   nodeKey?: string | null;
@@ -66,7 +66,7 @@ export interface FlowValidationErrorDetail {
   transitionIndex?: number | null;
 }
 
-export interface FlowValidationDetails {
+interface FlowValidationDetails {
   valid?: boolean;
   errors?: FlowValidationErrorDetail[];
   warnings?: FlowValidationErrorDetail[];

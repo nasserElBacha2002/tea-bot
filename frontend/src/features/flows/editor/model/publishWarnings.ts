@@ -1,7 +1,7 @@
 import type { ConversationViewModel } from './conversationViewModel';
 import type { ConversationValidationIssue } from './conversationValidation';
 
-export type PublishWarningSeverity = 'blocking' | 'nonBlocking';
+type PublishWarningSeverity = 'blocking' | 'nonBlocking';
 
 export interface PublishWarningItem {
   id: string;

@@ -12,7 +12,7 @@ import {
 import type { ConversationViewModel } from '../model/conversationViewModel';
 import { buildConnectionRows, type ConnectionRow } from '../model/connectionRows';
 
-export interface ConnectionsTableProps {
+interface ConnectionsTableProps {
   viewModel: ConversationViewModel;
   onRowActivate?: (row: ConnectionRow) => void;
 }

@@ -13,9 +13,9 @@ import { buildPublishChangeSummary, flowFingerprintForPublish } from '../model/p
 import { buildPublishWarnings } from '../model/publishWarnings';
 import { extractApiError } from '../../../../utils/apiError';
 
-export type PublishDialogStep = 'closed' | 'review' | 'confirm' | 'risky';
+type PublishDialogStep = 'closed' | 'review' | 'confirm' | 'risky';
 
-export interface UseConversationPublishParams {
+interface UseConversationPublishParams {
   flowId: string;
   draftVm: ConversationViewModel;
   baseFlow: Flow;

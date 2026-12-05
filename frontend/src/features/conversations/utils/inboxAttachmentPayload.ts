@@ -2,7 +2,7 @@ const ALLOWED = new Set(['image/jpeg', 'image/png', 'application/pdf']);
 
 export const INBOX_MAX_OUTBOUND_FILES = 5;
 
-export interface InboxAttachmentPayload {
+interface InboxAttachmentPayload {
   fileName: string;
   mimeType: string;
   contentBase64: string;

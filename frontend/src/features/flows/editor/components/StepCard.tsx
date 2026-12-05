@@ -16,7 +16,7 @@ import { EmptyResponsesState } from './EmptyResponsesState';
 import { AddResponseMenu } from './AddResponseMenu';
 import { ResponseRow } from './ResponseRow';
 
-export interface StepCardProps {
+interface StepCardProps {
   step: ConversationStep;
   stepIndex: number;
   totalSteps: number;

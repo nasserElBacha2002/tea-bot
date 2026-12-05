@@ -16,7 +16,7 @@ Monorepo con backend de flujos (`whatsapp-bot`), editor (`frontend`) y prototipo
 
 - Backend: `whatsapp-bot/.env.example` → copiar a `whatsapp-bot/.env`.
 - Frontend (local Vite): `frontend/.env.example` → copiar a `frontend/.env`.
-- Compose (build del frontend): raíz `.env.example` → copiar a `.env` en la raíz del repo (define `VITE_API_BASE_URL` para el **navegador**).
+- Compose: raíz `.env.example` → copiar a `.env` en la raíz del repo para interpolar puertos y configuración del backend. El argumento de build del frontend está en `docker-compose.yml`.
 
 `VITE_API_BASE_URL` debe ser la URL pública con la que el navegador puede llamar al API (esquema + host + puerto si aplica), **no** un hostname solo interno de Docker.
 
@@ -61,7 +61,7 @@ En la raíz del repo:
 ```bash
 cp .env.example .env
 cp whatsapp-bot/.env.example whatsapp-bot/.env
-# Editá whatsapp-bot/.env y la raíz .env (VITE_API_BASE_URL)
+# Editá whatsapp-bot/.env y las variables de Compose en la raíz .env
 docker compose up --build -d
 ```
 

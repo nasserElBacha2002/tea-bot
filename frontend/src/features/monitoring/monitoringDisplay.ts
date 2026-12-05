@@ -1,4 +1,4 @@
-export type BadgeColor = 'success' | 'warning' | 'error' | 'default';
+type BadgeColor = 'success' | 'warning' | 'error' | 'default';
 
 export function monitoringBadgeColor(value: string | null | undefined): BadgeColor {
   const normalized = String(value || '').toUpperCase();

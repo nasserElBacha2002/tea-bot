@@ -59,7 +59,7 @@ export interface FlowTransitionRecord {
   sourceNodeKey?: string;
 }
 
-export interface FlowValidationIssue {
+interface FlowValidationIssue {
   code: string;
   message: string;
   nodeKey?: string;
