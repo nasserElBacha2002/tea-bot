@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import axios from 'axios';
 import {
   Alert,
   Box,
@@ -10,6 +9,7 @@ import {
   CircularProgress,
   Typography,
 } from '@mui/material';
+import { isApiError } from '../../../../api/requestErrors';
 import type { RestoreTarget } from '../state/useConversationHistory';
 import { useConversationHistory } from '../state/useConversationHistory';
 import { RestoreDraftDialog } from './RestoreDraftDialog';
@@ -182,7 +182,7 @@ export const HistoryTimeline: React.FC<HistoryTimelineProps> = ({
             setImportOpen(false);
             await versionsQuery.refetch();
           } catch (e) {
-            if (axios.isAxiosError(e) && e.response?.data && typeof e.response.data === 'object') {
+            if (isApiError(e) && e.response?.data && typeof e.response.data === 'object') {
               const msg = (e.response.data as { error?: string }).error;
               throw new Error(msg || e.message);
             }

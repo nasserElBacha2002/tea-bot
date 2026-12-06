@@ -6,7 +6,9 @@ import json
 import sys
 import tempfile
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
@@ -116,20 +118,39 @@ class DesignScannerTests(unittest.TestCase):
         self.assertIn("exception-return-default", kinds)
         self.assertIn("exception-log-only", kinds)
 
-    def test_known_axios_exception_is_active_and_expired_one_is_not(self):
-        entry, reason = architecture_exception(
-            "components-must-not-import-axios",
-            "frontend/src/features/flows/editor/components/HistoryTimeline.tsx",
+    def test_removed_axios_exceptions_are_absent(self):
+        self.assertEqual(
+            architecture_exception(
+                "components-must-not-import-axios",
+                "frontend/src/features/flows/editor/components/HistoryTimeline.tsx",
+            ),
+            (None, None),
         )
-        self.assertIsNotNone(entry)
-        self.assertIsNone(reason)
-        missing, _reason = architecture_exception(
-            "components-must-not-import-axios",
-            "frontend/src/features/demo/components/Widget.tsx",
+        self.assertEqual(
+            architecture_exception(
+                "pages-must-not-import-axios",
+                "frontend/src/features/monitoring/pages/MonitoringPage.tsx",
+            ),
+            (None, None),
         )
-        self.assertIsNone(missing)
 
+    def test_active_axios_exception_and_expired_exception(self):
         from framework import config
+
+        rule = "components-must-not-import-axios"
+        widget = "frontend/src/features/demo/components/Widget.tsx"
+        active = {
+            "rule": rule,
+            "file": widget,
+            "expires_at": (date.today() + timedelta(days=30)).isoformat(),
+            "allowed_members": ["isAxiosError"],
+        }
+        with patch.object(config, "load_architecture_config", return_value={"exceptions": [active]}):
+            self.assertEqual(architecture_exception(rule, widget), (active, None))
+            self.assertEqual(
+                architecture_exception(rule, "frontend/src/features/demo/components/Other.tsx"),
+                (None, None),
+            )
 
         original = config.load_architecture_config
         config.load_architecture_config = lambda: {
