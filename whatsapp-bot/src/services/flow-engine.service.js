@@ -1,9 +1,4 @@
-import flowDocumentService from './flow-document.service.js';
-import compositeFlowLoader from '../loaders/composite-flow-loader.js';
-import flowLoader from '../utils/flow-loader.js';
 import sessionService from './session.service.js';
-import conversationExportService from './conversationExport.service.js';
-import { compileFlow } from '../utils/compile-flow.js';
 import { normalizeFlowMatchText } from '../utils/flow-match-text.js';
 import { parseEnumeratedMenuOptions } from '../utils/flow-menu-options.js';
 import {
@@ -11,14 +6,16 @@ import {
   resolveIndexedTransition,
 } from '../utils/flow-transition-index.js';
 import { nowMs, roundMs } from '../utils/perf-timer.js';
-import { WELCOME_NODE_ID, COLLECT_EMAIL_NODE_ID, DEFAULT_INVALID_EMAIL_REPLY } from '../constants/contact-email-flow.js';
 import { resolveContactEmail } from './contact-email.service.js';
-import {
-  shouldBlockGlobalMenuDuringEmailCapture,
-} from './email-collection-runtime.js';
 import { resolveFirstContactIncomingMessage } from './flow-engine/first-contact-bootstrap.js';
 import { resolveExistingSessionIncomingMessage } from './flow-engine/existing-session.js';
 import { processFlowNode } from './flow-engine/process-node.js';
+import {
+  resolveDraftFlow,
+  resolvePublishedFlow,
+  resolveSimulatorFlowOverride,
+} from './flow-engine/flow-loader-resolution.js';
+import { resolveGlobalCommand } from './flow-engine/global-command-resolver.js';
 
 export class FlowEngine {
   /**
@@ -80,50 +77,10 @@ export class FlowEngine {
    */
   async getFlow(flowId, flowMode, session = null, perfContext = null) {
     const start = nowMs();
-    if (session?.simulatorFlowOverride) {
-      perfContext?.add?.('flowSource', 'session_override');
-      perfContext?.add?.('flowCacheHit', true);
-      perfContext?.add?.('getFlowMs', roundMs(nowMs() - start));
-      const override = session.simulatorFlowOverride;
-      return {
-        flow: override,
-        compiled: compileFlow(override),
-      };
-    }
-    if (flowMode === 'draft') {
-      const draft = await flowDocumentService.getDraft(flowId);
-      if (!draft) throw new Error(`[FlowEngine] Draft "${flowId}" no encontrado en DB.`);
-      perfContext?.add?.('flowSource', 'draft_repo');
-      perfContext?.add?.('flowCacheHit', false);
-      perfContext?.add?.('getFlowMs', roundMs(nowMs() - start));
-      return {
-        flow: draft,
-        compiled: compileFlow(draft),
-      };
-    }
-
-    // Por defecto usamos el Loader (que cachea los published)
-    const hasCache = flowLoader.hasFlow(flowId);
-    const published = await flowLoader.getFlow(flowId);
-    if (!published) {
-      // Intento final desde repo por si el loader no refrescó
-      const loaded = await compositeFlowLoader.loadActivePublished(flowId);
-      if (!loaded?.flow) throw new Error(`[FlowEngine] Published "${flowId}" no encontrado.`);
-      perfContext?.add?.('flowSource', `published_${loaded.source?.storage || 'fallback'}`);
-      perfContext?.add?.('flowCacheHit', false);
-      perfContext?.add?.('getFlowMs', roundMs(nowMs() - start));
-      return {
-        flow: loaded.flow,
-        compiled: compileFlow(loaded.flow),
-      };
-    }
-    perfContext?.add?.('flowSource', 'published_loader_cache');
-    perfContext?.add?.('flowCacheHit', hasCache);
-    perfContext?.add?.('getFlowMs', roundMs(nowMs() - start));
-    return {
-      flow: published,
-      compiled: flowLoader.getCompiledFlow(flowId) || compileFlow(published),
-    };
+    const override = resolveSimulatorFlowOverride(session, perfContext, start);
+    if (override) return override;
+    if (flowMode === 'draft') return resolveDraftFlow(flowId, perfContext, start);
+    return resolvePublishedFlow(flowId, perfContext, start);
   }
 
   /**
@@ -199,105 +156,8 @@ export class FlowEngine {
       && evaluation.nextNodeId === node.id;
   }
 
-  async _resolveGlobalCommand({
-    globalCommand,
-    userId,
-    flow,
-    compiled,
-    session,
-    flowMode,
-    perfContext,
-    hasStoredEmail = false,
-  }) {
-    if (globalCommand === 'menu') {
-      if (shouldBlockGlobalMenuDuringEmailCapture(session?.currentNode, hasStoredEmail)) {
-        const collectNode = this._getNode(compiled, flow, COLLECT_EMAIL_NODE_ID);
-        return {
-          reply: collectNode?.message || DEFAULT_INVALID_EMAIL_REPLY,
-          flowId: flow.id,
-          currentNodeId: COLLECT_EMAIL_NODE_ID,
-          variables: session?.variables || {},
-        };
-      }
-      const menuNodeId = hasStoredEmail ? WELCOME_NODE_ID : flow.entryNode;
-      const menuNode = this._getNode(compiled, flow, menuNodeId);
-      if (!menuNode) return null;
-      const baseVariables = session?.variables || {};
-      return this.processNode(
-        userId,
-        menuNode,
-        compiled,
-        flow,
-        baseVariables,
-        session,
-        '',
-        flowMode,
-        perfContext,
-        { resetHistory: true, skipHistoryPush: true, historyOverride: [] }
-      );
-    }
-
-    if (globalCommand === 'back') {
-      const history = Array.isArray(session?.history) ? [...session.history] : [];
-      const previousNodeId = history.pop();
-      const targetNodeId = previousNodeId || flow.entryNode;
-      const backNode = this._getNode(compiled, flow, targetNodeId);
-      if (!backNode) return null;
-      return this.processNode(
-        userId,
-        backNode,
-        compiled,
-        flow,
-        session?.variables || {},
-        session,
-        '',
-        flowMode,
-        perfContext,
-        { skipHistoryPush: true, historyOverride: history }
-      );
-    }
-
-    if (globalCommand === 'human') {
-      const humanNodeId = this._resolveHumanNodeId(compiled, flow);
-      if (humanNodeId) {
-        const node = this._getNode(compiled, flow, humanNodeId);
-        if (node) {
-          return this.processNode(
-            userId,
-            node,
-            compiled,
-            flow,
-            session?.variables || {},
-            session,
-            '',
-            flowMode,
-            perfContext,
-            { skipHistoryPush: true }
-          );
-        }
-      }
-      await conversationExportService.exportFinalizedConversation(
-        userId,
-        'human_handoff',
-        {
-          flowId: flow.id,
-          flowVersion: flow.version,
-          reason: 'human_handoff',
-          lastNodeId: session?.currentNode || null,
-          requiresHuman: true,
-        },
-        perfContext
-      );
-      return {
-        reply: '🙌 Te vamos a derivar con una persona del equipo para que pueda ayudarte mejor.',
-        flowId: flow.id,
-        currentNodeId: 'human_handoff',
-        variables: session?.variables || {},
-        requiresHuman: true,
-        terminalReason: 'human_handoff',
-      };
-    }
-    return null;
+  async _resolveGlobalCommand(params) {
+    return resolveGlobalCommand(this, params);
   }
 
   _resolveHumanNodeId(compiled, flow) {
