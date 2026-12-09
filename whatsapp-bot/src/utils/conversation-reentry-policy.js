@@ -235,6 +235,33 @@ export function pickResumeNode(memorySession, openSession) {
   );
 }
 
+function snapshotFlowIdentity(conversation, openSession, memorySession) {
+  return {
+    flowId: memorySession?.flowId || openSession?.flowId || conversation?.currentFlowId || null,
+    flowVersion:
+      memorySession?.flowVersion
+      || openSession?.flowVersion
+      || conversation?.currentFlowVersion
+      || null,
+  };
+}
+
+function snapshotSessionPayload(memorySession, openSession) {
+  const openTracking = openSession?.trackingJson && typeof openSession.trackingJson === 'object'
+    ? openSession.trackingJson
+    : {};
+  return {
+    variables: copyObject(memorySession?.variables || openSession?.variablesJson),
+    history: capList(memorySession?.history || openSession?.historyJson),
+    tracking: {
+      answers: copyObject(memorySession?.answers || openTracking.answers),
+      visitedNodes: capList(memorySession?.visitedNodes || openTracking.visitedNodes),
+      transitionTrail: capList(memorySession?.transitionTrail || openTracking.transitionTrail),
+    },
+    sourceSessionId: openSession?.id || null,
+  };
+}
+
 /**
  * Snapshot persistido en conversations.reentry_json al cerrar una atención humana.
  * @param {{
@@ -242,7 +269,7 @@ export function pickResumeNode(memorySession, openSession) {
  *   openSession?: object | null,
  *   memorySession?: object | null,
  *   capturedAt?: string,
- * }} [input]
+ * }} [params]
  */
 export function buildReentrySnapshot({
   conversation,
@@ -250,28 +277,18 @@ export function buildReentrySnapshot({
   memorySession = null,
   capturedAt = new Date().toISOString(),
 } = {}) {
-  const tracking = openSession?.trackingJson && typeof openSession.trackingJson === 'object'
-    ? openSession.trackingJson
-    : {};
-
+  const flow = snapshotFlowIdentity(conversation, openSession, memorySession);
+  const sessionPayload = snapshotSessionPayload(memorySession, openSession);
   return {
     v: 1,
     status: 'pending',
-    flowId: memorySession?.flowId || openSession?.flowId || conversation?.currentFlowId || null,
-    flowVersion:
-      memorySession?.flowVersion
-      || openSession?.flowVersion
-      || conversation?.currentFlowVersion
-      || null,
+    flowId: flow.flowId,
+    flowVersion: flow.flowVersion,
     resumeNodeKey: pickResumeNode(memorySession, openSession),
-    variables: copyObject(memorySession?.variables || openSession?.variablesJson),
-    history: capList(memorySession?.history || openSession?.historyJson),
-    tracking: {
-      answers: copyObject(memorySession?.answers || tracking.answers),
-      visitedNodes: capList(memorySession?.visitedNodes || tracking.visitedNodes),
-      transitionTrail: capList(memorySession?.transitionTrail || tracking.transitionTrail),
-    },
-    sourceSessionId: openSession?.id || null,
+    variables: sessionPayload.variables,
+    history: sessionPayload.history,
+    tracking: sessionPayload.tracking,
+    sourceSessionId: sessionPayload.sourceSessionId,
     capturedAt,
   };
 }
@@ -288,16 +305,23 @@ function stripKeycapDigits(text) {
  * @param {'pending' | 'awaiting_choice'} phase
  * @returns {'present' | 'continue' | 'fresh' | 'human' | 'reprompt'}
  */
+const REENTRY_INPUT_CLASSIFIERS = [
+  (ctx) => (ctx.globalCommand.type === 'human' ? 'human' : null),
+  (ctx) => (ctx.globalCommand.type === 'menu' ? 'fresh' : null),
+  (ctx) => (ctx.phase !== 'awaiting_choice' ? 'present' : null),
+  (ctx) => (ctx.globalCommand.type === 'back' ? 'continue' : null),
+  (ctx) => (CONTINUE_INPUTS.has(ctx.key) ? 'continue' : null),
+  (ctx) => (FRESH_INPUTS.has(ctx.key) ? 'fresh' : null),
+];
+
 export function classifyReentryInput(text, phase) {
   const normalizedText = stripKeycapDigits(text);
   const globalCommand = detectGlobalCommand(normalizedText);
-  if (globalCommand.type === 'human') return 'human';
-  if (globalCommand.type === 'menu') return 'fresh';
-  if (phase !== 'awaiting_choice') return 'present';
-  if (globalCommand.type === 'back') return 'continue';
-
   const key = normalizeGlobalCommandInput(normalizedText);
-  if (CONTINUE_INPUTS.has(key)) return 'continue';
-  if (FRESH_INPUTS.has(key)) return 'fresh';
+  const ctx = { phase, globalCommand, key };
+  for (const classify of REENTRY_INPUT_CLASSIFIERS) {
+    const outcome = classify(ctx);
+    if (outcome) return outcome;
+  }
   return 'reprompt';
 }
